@@ -12,8 +12,8 @@
 
 **Create stunning resumes, presentations, letters, and diagrams with AI magic ✨**
 
- [Documentation](#-documentation) • [Contributing](#-contributing)
- > ⚠️ **Live Demo temporarily unavailable** — production deployment is currently down. See [#631](https://github.com/Muneerali199/Draftdeckai/issues/631).
+[Documentation](#-documentation) • [Contributing](#-contributing)
+**Live demo:** [https://www.draftdeckai.com](https://www.draftdeckai.com)
 
 </div>
 
@@ -22,6 +22,7 @@
 ## ✨ Features
 
 ### 📄 Resume Builder
+
 - **AI-Powered Generation** - Describe your experience, get a professional resume
 - **Multiple Templates** - Modern, Professional, Creative, and ATS-optimized styles
 - **ATS Score Checker** - Ensure your resume passes Applicant Tracking Systems
@@ -29,6 +30,7 @@
 - **LinkedIn Import** - Import your LinkedIn profile to create resumes
 
 ### 🎯 Presentation Creator
+
 - **Smart Slide Generation** - Enter a topic, get a complete presentation
 - **16:9 Format** - Professional widescreen presentations
 - **Multiple Themes** - Modern, Corporate, Creative, and more
@@ -36,12 +38,14 @@
 - **Export Options** - Download as PDF or share via link
 
 ### ✉️ Letter Generator
+
 - **Multiple Types** - Cover letters, formal letters, thank you notes
 - **Job URL Import** - Paste a job listing URL for tailored cover letters
 - **Professional Templates** - Business-ready formatting
 - **AI Enhancement** - Improve tone and content with AI
 
 ### 📊 Diagram Builder
+
 - **Architecture Diagrams** - System design with subgraphs and layers
 - **Flowcharts** - Create process diagrams easily
 - **Mind Maps** - Visualize ideas and concepts
@@ -57,7 +61,8 @@
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+ 
+
+- Node.js 18+
 - npm or yarn
 - Supabase account (for authentication)
 
@@ -73,7 +78,11 @@ npm install
 
 # Set up environment variables
 cp .env.example .env.local
-# Edit .env.local with your API keys
+# Edit .env.local with your Supabase and AI provider keys
+
+# Apply the database migrations to your Supabase project
+npx supabase link --project-ref your-project-ref
+npx supabase db push
 
 # Run development server
 npm run dev
@@ -83,21 +92,28 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Environment Variables
 
-Create a `.env.local` file with these variables:
+Copy `.env.example` to `.env.local` and fill in the values. The minimum required configuration is:
 
 ```env
 # Supabase (Required)
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 
-# AI Provider (Required)
+# AI Provider (at least one; Gemini is tried first, then Groq, then Mistral)
 GEMINI_API_KEY=your_gemini_api_key
+GROQ_API_KEY=your_groq_api_key
+MISTRAL_API_KEY=your_mistral_api_key
 
-# Optional
-UNSPLASH_ACCESS_KEY=your_unsplash_key
-STRIPE_SECRET_KEY=your_stripe_key
+# App URL and secrets
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXTAUTH_SECRET=generate_a_random_secret
+CRON_SECRET=generate_a_random_secret
 ```
+
+All other variables in `.env.example` are optional integrations (Stripe billing, Nebius image generation, SMTP email, LinkedIn import, stock images, Upstash cache). See [docs/SETUP.md](./docs/SETUP.md) for the full setup guide.
+
+> **Note:** AI features automatically fall back across Gemini, Groq, and Mistral when one provider is not configured. The fallback models can be overridden with `GROQ_MODEL` and `MISTRAL_MODEL`.
 
 ---
 
@@ -106,6 +122,7 @@ STRIPE_SECRET_KEY=your_stripe_key
 Run the entire application including the database with one command — no manual Node.js or PostgreSQL installation required.
 
 ### Prerequisites
+
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/)
 
 ### Setup
@@ -129,6 +146,7 @@ docker compose up
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The setup includes:
+
 - **App Service**: Next.js with hot reload (Port 3000)
 - **Database Service**: PostgreSQL 16 (Port 5432)
 - **Shared Network**: Inter-service communication
@@ -138,16 +156,16 @@ The setup includes:
 
 ## 🏗️ Tech Stack
 
-| Category | Technology |
-|----------|------------|
-| **Framework** | Next.js 14.2 (App Router) |
-| **Language** | TypeScript |
-| **Styling** | Tailwind CSS, shadcn/ui |
-| **Database** | Supabase (PostgreSQL) |
-| **Authentication** | Supabase Auth |
-| **AI** | Mistral AI, Google Gemini |
-| **Payments** | Stripe |
-| **Deployment** | Vercel, Netlify |
+| Category           | Technology                      |
+| ------------------ | ------------------------------- |
+| **Framework**      | Next.js 14.2 (App Router)       |
+| **Language**       | TypeScript                      |
+| **Styling**        | Tailwind CSS, shadcn/ui         |
+| **Database**       | Supabase (PostgreSQL)           |
+| **Authentication** | Supabase Auth                   |
+| **AI**             | Google Gemini, Groq, Mistral AI |
+| **Payments**       | Stripe                          |
+| **Deployment**     | Vercel, Netlify                 |
 
 ---
 
@@ -178,6 +196,7 @@ DraftDeckAI/
 ## 🔐 Authentication
 
 DraftDeckAI uses Supabase Auth with:
+
 - Email/Password login
 - Password reset via email
 - Protected routes with middleware
@@ -187,13 +206,13 @@ DraftDeckAI uses Supabase Auth with:
 
 ## 💳 Credits System
 
-| Action | Credits |
-|--------|---------|
-| Generate Resume | 5 |
-| Generate Presentation | 10 |
-| Generate Letter | 3 |
-| Generate Diagram | 5 |
-| ATS Score Check | 2 |
+| Action                | Credits |
+| --------------------- | ------- |
+| Generate Resume       | 5       |
+| Generate Presentation | 10      |
+| Generate Letter       | 3       |
+| Generate Diagram      | 5       |
+| ATS Score Check       | 2       |
 
 Free tier: 50 credits/month
 
@@ -202,16 +221,19 @@ Free tier: 50 credits/month
 ## 📚 Documentation
 
 ### Getting Started (⭐ Start Here!)
+
 - **[docs/SETUP.md](./docs/SETUP.md)** - 📖 Complete setup guide with step-by-step API key generation and troubleshooting
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** - Contribution guidelines
 
 ### Architecture & Diagrams
+
 - [docs/DARK_MODE_PERSISTENCE.md](./docs/DARK_MODE_PERSISTENCE.md) - 🌓 Detailed dark mode persistence and FOUC prevention system guide
 - [docs/architecture/ARCHITECTURE_DIAGRAM_FEATURE.md](./docs/architecture/ARCHITECTURE_DIAGRAM_FEATURE.md) - Complete guide to architecture diagrams
 - [docs/architecture/SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md) - Technical system architecture
 - [docs/architecture/ARCHITECTURE_IMPROVEMENTS.md](./docs/architecture/ARCHITECTURE_IMPROVEMENTS.md) - Recent improvements summary
 
 ### Other Docs
+
 - [docs/Code_of_Conduct.md](./docs/Code_of_Conduct.md) - Community standards
 - [docs/CHANGELOG.md](./docs/CHANGELOG.md) - Version history
 - [docs/FAQ.md](./docs/FAQ.md) - Frequently asked questions
@@ -229,9 +251,10 @@ npm run lint     # Run ESLint
 ```
 
 ---
+
 ## 💬 Community and Support
 
-Join our official WhatsApp group to connect with other contributors, get help with your PRs, or discuss project ideas: 
+Join our official WhatsApp group to connect with other contributors, get help with your PRs, or discuss project ideas:
 [![WhatsApp Group](https://img.shields.io/badge/WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://chat.whatsapp.com/JblK45aOdv9Ao0YhnMcPcQ)
 
 ---
@@ -245,6 +268,7 @@ If you discover any security vulnerabilities, please refer to our [Security Poli
 We appreciate all contributors who help improve DraftDeckAI ❤️
 
 ### 📊 All Contributors
+
 https://github.com/Muneerali199/Draftdeckai/graphs/contributors
 
 ### 🎨 Visual Contributors
@@ -260,10 +284,12 @@ https://github.com/Muneerali199/Draftdeckai/graphs/contributors
 Contributions are welcome! We've made it easy to get started:
 
 **First-time contributors?** Start here:
+
 1. 📖 Read [docs/SETUP.md](./docs/SETUP.md) - Complete setup guide with all API keys
 2. 📚 Check [CONTRIBUTING.md](./CONTRIBUTING.md) - Contribution guidelines
 
 **Ready to contribute?**
+
 1. Fork the repository
 2. Create your feature branch (`git checkout -b feature/amazing-feature`)
 3. Commit your changes (`git commit -m 'Add amazing feature'`)
@@ -271,6 +297,7 @@ Contributions are welcome! We've made it easy to get started:
 5. Open a Pull Request
 
 **Get help:**
+
 - Check [GitHub Issues](https://github.com/Muneerali199/DraftDeckAI/issues) for tasks
 - Look for `good first issue` label for beginner-friendly tasks
 - Join our Discord community for mentorship
