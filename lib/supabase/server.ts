@@ -58,20 +58,16 @@ export const createServer = async () => {
   const { cookies } = await import("next/headers");
   const cookieStore = cookies();
 
-  return createServerClient<Database>(
-    process.env.SUPABASE_POOLER_URL || supabaseUrl,
-    supabaseAnonKey,
-    {
-      cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
-        },
-      },
-      global: {
-        fetch: createFetchWithTimeout(30000), // 30 second timeout
+  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      get(name: string) {
+        return cookieStore.get(name)?.value;
       },
     },
-  );
+    global: {
+      fetch: createFetchWithTimeout(30000), // 30 second timeout
+    },
+  });
 };
 
 // Route Handler Client - For API Routes
