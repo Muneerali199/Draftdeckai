@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { fabric } from "fabric";
+import * as fabric from "fabric";
 import { useEditorStore } from "@/lib/editor-store";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +77,7 @@ export function VisualEditor({
       fabricCanvas.dispose();
       setCanvas(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Handle zoom changes

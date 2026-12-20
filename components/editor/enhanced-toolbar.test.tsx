@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { toPng } from 'html-to-image';
-import { fabric } from 'fabric';
-import { EnhancedEditorToolbar } from './enhanced-toolbar';
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toPng } from "html-to-image";
+import * as fabric from "fabric";
+import { EnhancedEditorToolbar } from "./enhanced-toolbar";
 
 const toastMock = jest.fn();
 const addMock = jest.fn();
@@ -19,14 +19,14 @@ const canvasMock = {
   getActiveObject: jest.fn(() => null),
 };
 
-jest.mock('@/hooks/use-toast', () => ({
+jest.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: toastMock }),
 }));
 
-jest.mock('@/lib/editor-store', () => ({
+jest.mock("@/lib/editor-store", () => ({
   useEditorStore: () => ({
     canvas: canvasMock,
-    activeTool: 'select',
+    activeTool: "select",
     setActiveTool: jest.fn(),
     activeShape: null,
     setActiveShape: jest.fn(),
@@ -46,71 +46,75 @@ jest.mock('@/lib/editor-store', () => ({
   }),
 }));
 
-jest.mock('@/components/diagram/diagram-generator', () => ({
+jest.mock("@/components/diagram/diagram-generator", () => ({
   DiagramGenerator: () => <div id="mermaid-diagram">Rendered diagram</div>,
 }));
 
-jest.mock('html-to-image', () => ({
-  toPng: jest.fn(() => Promise.resolve('data:image/png;base64,diagram')),
+jest.mock("html-to-image", () => ({
+  toPng: jest.fn(() => Promise.resolve("data:image/png;base64,diagram")),
 }));
 
-jest.mock('fabric', () => ({
-  fabric: {
-    Image: {
-      fromURL: jest.fn((_: string, callback: (img: any) => void) => {
-        callback({
-          width: 500,
-          height: 300,
-          set: jest.fn(),
-        });
-      }),
-    },
+jest.mock("fabric", () => ({
+  Image: {
+    fromURL: jest.fn((_: string, callback: (img: any) => void) => {
+      callback({
+        width: 500,
+        height: 300,
+        set: jest.fn(),
+      });
+    }),
   },
 }));
 
-describe('EnhancedEditorToolbar diagram insertion', () => {
+describe("EnhancedEditorToolbar diagram insertion", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('renders Insert Diagram button with correct aria-label', () => {
+  it("renders Insert Diagram button with correct aria-label", () => {
     render(<EnhancedEditorToolbar />);
 
-    expect(screen.getByLabelText('Insert diagram')).toBeInTheDocument();
+    expect(screen.getByLabelText("Insert diagram")).toBeInTheDocument();
   });
 
-  it('opens the dialog when Insert Diagram button is clicked', async () => {
+  it("opens the dialog when Insert Diagram button is clicked", async () => {
     const user = userEvent.setup();
     render(<EnhancedEditorToolbar />);
 
-    await user.click(screen.getByLabelText('Insert diagram'));
+    await user.click(screen.getByLabelText("Insert diagram"));
 
-    expect(screen.getByRole('heading', { name: 'Insert Diagram' })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Insert Diagram" }),
+    ).toBeInTheDocument();
   });
 
-  it('closes the dialog when Cancel is clicked', async () => {
+  it("closes the dialog when Cancel is clicked", async () => {
     const user = userEvent.setup();
     render(<EnhancedEditorToolbar />);
 
-    await user.click(screen.getByLabelText('Insert diagram'));
-    await user.click(screen.getByText('Cancel'));
+    await user.click(screen.getByLabelText("Insert diagram"));
+    await user.click(screen.getByText("Cancel"));
 
     await waitFor(() => {
-      expect(screen.queryByText('Generate or edit a diagram, then insert the rendered preview into the canvas.')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(
+          "Generate or edit a diagram, then insert the rendered preview into the canvas.",
+        ),
+      ).not.toBeInTheDocument();
     });
   });
 
-  it('calls toPng and adds image to Fabric canvas when confirmed', async () => {
+  it("calls toPng and adds image to Fabric canvas when confirmed", async () => {
     const user = userEvent.setup();
     render(<EnhancedEditorToolbar />);
 
-    await user.click(screen.getByLabelText('Insert diagram'));
-    await user.click(screen.getByRole('button', { name: 'Insert Diagram' }));
+    await user.click(screen.getByLabelText("Insert diagram"));
+    await user.click(screen.getByRole("button", { name: "Insert Diagram" }));
 
     await waitFor(() => {
       expect(toPng).toHaveBeenCalled();
       expect(fabric.Image.fromURL).toHaveBeenCalledWith(
-        'data:image/png;base64,diagram',
+        "data:image/png;base64,diagram",
         expect.any(Function),
       );
       expect(addMock).toHaveBeenCalled();

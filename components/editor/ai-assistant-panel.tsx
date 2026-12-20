@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useEditorStore } from '@/lib/editor-store';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Sparkles, Send, Lightbulb, Wand2, Zap } from 'lucide-react';
-import { fabric } from 'fabric';
-import { toast } from 'sonner';
+import React, { useState } from "react";
+import { useEditorStore } from "@/lib/editor-store";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sparkles, Send, Lightbulb, Wand2, Zap } from "lucide-react";
+import * as fabric from "fabric";
+import { toast } from "sonner";
 
 interface AISuggestion {
   id: string;
@@ -18,7 +18,7 @@ interface AISuggestion {
 
 export function AIAssistantPanel() {
   const { canvas } = useEditorStore();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [suggestions, setSuggestions] = useState<AISuggestion[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -28,29 +28,34 @@ export function AIAssistantPanel() {
 
     setTimeout(() => {
       // Simple command parsing (Phase 4 MVP)
-      if (lower.includes('add text') || lower.includes('add heading')) {
-        addTextElement('Add a heading', 48, 'bold');
-        toast.success('Added text element');
-      } else if (lower.includes('add rectangle') || lower.includes('add box')) {
-        addShape('rectangle');
-        toast.success('Added rectangle');
-      } else if (lower.includes('add circle')) {
-        addShape('circle');
-        toast.success('Added circle');
-      } else if (lower.includes('change color') || lower.includes('make it blue')) {
-        changeColor('#3b82f6');
-        toast.success('Changed color to blue');
-      } else if (lower.includes('align center')) {
-        alignObjects('center');
-        toast.success('Aligned to center');
-      } else if (lower.includes('suggest') || lower.includes('ideas')) {
+      if (lower.includes("add text") || lower.includes("add heading")) {
+        addTextElement("Add a heading", 48, "bold");
+        toast.success("Added text element");
+      } else if (lower.includes("add rectangle") || lower.includes("add box")) {
+        addShape("rectangle");
+        toast.success("Added rectangle");
+      } else if (lower.includes("add circle")) {
+        addShape("circle");
+        toast.success("Added circle");
+      } else if (
+        lower.includes("change color") ||
+        lower.includes("make it blue")
+      ) {
+        changeColor("#3b82f6");
+        toast.success("Changed color to blue");
+      } else if (lower.includes("align center")) {
+        alignObjects("center");
+        toast.success("Aligned to center");
+      } else if (lower.includes("suggest") || lower.includes("ideas")) {
         generateSuggestions();
       } else {
-        toast.info('Try commands like: "add text", "add rectangle", "change color blue"');
+        toast.info(
+          'Try commands like: "add text", "add rectangle", "change color blue"',
+        );
       }
 
       setIsProcessing(false);
-      setInput('');
+      setInput("");
     }, 500);
   };
 
@@ -61,26 +66,26 @@ export function AIAssistantPanel() {
       top: 150,
       fontSize: size,
       fontWeight: weight,
-      fill: '#1a1a1a',
-      fontFamily: 'Inter',
+      fill: "#1a1a1a",
+      fontFamily: "Inter",
     });
     canvas.add(textObj);
     canvas.setActiveObject(textObj);
     canvas.renderAll();
   };
 
-  const addShape = (type: 'rectangle' | 'circle') => {
+  const addShape = (type: "rectangle" | "circle") => {
     if (!canvas) return;
     let shape: fabric.Object;
 
-    if (type === 'rectangle') {
+    if (type === "rectangle") {
       shape = new fabric.Rect({
         left: 150,
         top: 150,
         width: 200,
         height: 150,
-        fill: '#3b82f6',
-        stroke: '#1e40af',
+        fill: "#3b82f6",
+        stroke: "#1e40af",
         strokeWidth: 2,
       });
     } else {
@@ -88,8 +93,8 @@ export function AIAssistantPanel() {
         left: 150,
         top: 150,
         radius: 75,
-        fill: '#10b981',
-        stroke: '#059669',
+        fill: "#10b981",
+        stroke: "#059669",
         strokeWidth: 2,
       });
     }
@@ -103,18 +108,20 @@ export function AIAssistantPanel() {
     if (!canvas) return;
     const activeObject = canvas.getActiveObject();
     if (activeObject) {
-      activeObject.set('fill', color);
+      activeObject.set("fill", color);
       canvas.renderAll();
     }
   };
 
-  const alignObjects = (alignment: 'center' | 'left' | 'right') => {
+  const alignObjects = (alignment: "center" | "left" | "right") => {
     if (!canvas) return;
     const activeObject = canvas.getActiveObject();
     if (activeObject) {
       const canvasCenter = canvas.getWidth() / 2;
-      if (alignment === 'center') {
-        activeObject.set({ left: canvasCenter - (activeObject.width || 0) / 2 });
+      if (alignment === "center") {
+        activeObject.set({
+          left: canvasCenter - (activeObject.width || 0) / 2,
+        });
       }
       canvas.renderAll();
     }
@@ -123,33 +130,33 @@ export function AIAssistantPanel() {
   const generateSuggestions = () => {
     const newSuggestions: AISuggestion[] = [
       {
-        id: '1',
-        title: 'Add Title',
-        description: 'Create a bold heading for your slide',
-        action: () => addTextElement('Your Title Here', 48, 'bold'),
+        id: "1",
+        title: "Add Title",
+        description: "Create a bold heading for your slide",
+        action: () => addTextElement("Your Title Here", 48, "bold"),
       },
       {
-        id: '2',
-        title: 'Add Shape',
-        description: 'Insert a rectangle or circle',
-        action: () => addShape('rectangle'),
+        id: "2",
+        title: "Add Shape",
+        description: "Insert a rectangle or circle",
+        action: () => addShape("rectangle"),
       },
       {
-        id: '3',
-        title: 'Apply Blue Theme',
-        description: 'Change selected object to blue',
-        action: () => changeColor('#3b82f6'),
+        id: "3",
+        title: "Apply Blue Theme",
+        description: "Change selected object to blue",
+        action: () => changeColor("#3b82f6"),
       },
       {
-        id: '4',
-        title: 'Center Element',
-        description: 'Align selected object to center',
-        action: () => alignObjects('center'),
+        id: "4",
+        title: "Center Element",
+        description: "Align selected object to center",
+        action: () => alignObjects("center"),
       },
     ];
 
     setSuggestions(newSuggestions);
-    toast.success('Generated 4 smart suggestions');
+    toast.success("Generated 4 smart suggestions");
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -186,7 +193,11 @@ export function AIAssistantPanel() {
             disabled={isProcessing || !input.trim()}
             className="bg-purple-600 hover:bg-purple-700"
           >
-            {isProcessing ? <Zap className="w-4 h-4 animate-pulse" /> : <Send className="w-4 h-4" />}
+            {isProcessing ? (
+              <Zap className="w-4 h-4 animate-pulse" />
+            ) : (
+              <Send className="w-4 h-4" />
+            )}
           </Button>
         </form>
       </div>
@@ -198,7 +209,7 @@ export function AIAssistantPanel() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => parseCommand('add text')}
+            onClick={() => parseCommand("add text")}
             className="text-xs"
           >
             Add Text
@@ -206,7 +217,7 @@ export function AIAssistantPanel() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => parseCommand('add rectangle')}
+            onClick={() => parseCommand("add rectangle")}
             className="text-xs"
           >
             Add Shape
@@ -214,7 +225,7 @@ export function AIAssistantPanel() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => parseCommand('change color blue')}
+            onClick={() => parseCommand("change color blue")}
             className="text-xs"
           >
             Blue Color
@@ -222,7 +233,7 @@ export function AIAssistantPanel() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => parseCommand('suggest ideas')}
+            onClick={() => parseCommand("suggest ideas")}
             className="text-xs"
           >
             <Lightbulb className="w-3 h-3 mr-1" />
@@ -252,7 +263,9 @@ export function AIAssistantPanel() {
                 }}
               >
                 <span className="font-medium">{suggestion.title}</span>
-                <span className="text-xs text-muted-foreground">{suggestion.description}</span>
+                <span className="text-xs text-muted-foreground">
+                  {suggestion.description}
+                </span>
               </Button>
             ))
           )}

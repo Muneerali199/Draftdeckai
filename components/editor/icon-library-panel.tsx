@@ -1,200 +1,330 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useEditorStore } from '@/lib/editor-store';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { fabric } from 'fabric';
+import React, { useState } from "react";
+import { useEditorStore } from "@/lib/editor-store";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import * as fabric from "fabric";
 import {
   // Business Icons
-  Briefcase, Building, Building2, Store, Warehouse, Factory,
-  TrendingUp, TrendingDown, BarChart3, PieChart, LineChart,
-  DollarSign, CreditCard, Wallet, Coins, Banknote,
-  Users, User, UserPlus, UserMinus, UserCheck,
-  Target, Award, Trophy, Medal, Crown,
-  
+  Briefcase,
+  Building,
+  Building2,
+  Store,
+  Warehouse,
+  Factory,
+  TrendingUp,
+  TrendingDown,
+  BarChart3,
+  PieChart,
+  LineChart,
+  DollarSign,
+  CreditCard,
+  Wallet,
+  Coins,
+  Banknote,
+  Users,
+  User,
+  UserPlus,
+  UserMinus,
+  UserCheck,
+  Target,
+  Award,
+  Trophy,
+  Medal,
+  Crown,
+
   // Communication
-  Mail, Send, MessageSquare, MessageCircle, Phone,
-  Video, Mic, MicOff, Headphones, Speaker,
-  Wifi, WifiOff, Signal, Bluetooth, Cast,
-  
+  Mail,
+  Send,
+  MessageSquare,
+  MessageCircle,
+  Phone,
+  Video,
+  Mic,
+  MicOff,
+  Headphones,
+  Speaker,
+  Wifi,
+  WifiOff,
+  Signal,
+  Bluetooth,
+  Cast,
+
   // UI Elements
-  Home, Menu, Settings, Search, Filter,
-  Plus, Minus, X, Check, ChevronRight,
-  ChevronLeft, ChevronUp, ChevronDown, ArrowRight,
-  ArrowLeft, ArrowUp, ArrowDown, ExternalLink,
-  
+  Home,
+  Menu,
+  Settings,
+  Search,
+  Filter,
+  Plus,
+  Minus,
+  X,
+  Check,
+  ChevronRight,
+  ChevronLeft,
+  ChevronUp,
+  ChevronDown,
+  ArrowRight,
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  ExternalLink,
+
   // Files & Folders
-  File, FileText, Folder, FolderOpen, Archive,
-  Download, Upload, Save, Clipboard, Copy,
-  Scissors, Trash2, Edit, Eye, EyeOff,
-  
+  File,
+  FileText,
+  Folder,
+  FolderOpen,
+  Archive,
+  Download,
+  Upload,
+  Save,
+  Clipboard,
+  Copy,
+  Scissors,
+  Trash2,
+  Edit,
+  Eye,
+  EyeOff,
+
   // Media
-  Image, Video as VideoIcon, Music, Film, Camera,
-  Play, Pause, SkipForward, SkipBack, Volume2,
-  
+  Image,
+  Video as VideoIcon,
+  Music,
+  Film,
+  Camera,
+  Play,
+  Pause,
+  SkipForward,
+  SkipBack,
+  Volume2,
+
   // Social
-  Heart, Star, ThumbsUp, Share2, Bookmark,
-  Facebook, Twitter, Instagram, Linkedin, Youtube,
-  
+  Heart,
+  Star,
+  ThumbsUp,
+  Share2,
+  Bookmark,
+  Facebook,
+  Twitter,
+  Instagram,
+  Linkedin,
+  Youtube,
+
   // Shopping
-  ShoppingCart, ShoppingBag, Tag, Gift, Package,
-  
+  ShoppingCart,
+  ShoppingBag,
+  Tag,
+  Gift,
+  Package,
+
   // Tech
-  Smartphone, Tablet, Monitor, Laptop, Watch,
-  Cpu, HardDrive, Database, Server, Cloud,
-  Code, Terminal, GitBranch, Github, Globe,
-  
+  Smartphone,
+  Tablet,
+  Monitor,
+  Laptop,
+  Watch,
+  Cpu,
+  HardDrive,
+  Database,
+  Server,
+  Cloud,
+  Code,
+  Terminal,
+  GitBranch,
+  Github,
+  Globe,
+
   // Weather
-  Sun, Moon, Cloud as CloudIcon, CloudRain, CloudSnow,
-  Wind, Zap, Droplets, Umbrella, Thermometer,
-  
+  Sun,
+  Moon,
+  Cloud as CloudIcon,
+  CloudRain,
+  CloudSnow,
+  Wind,
+  Zap,
+  Droplets,
+  Umbrella,
+  Thermometer,
+
   // Nature
-  Leaf, Flower, Sprout, Bug,
-  
+  Leaf,
+  Flower,
+  Sprout,
+  Bug,
+
   // Transport
-  Car, Bus, Truck, Plane, Ship,
-  Bike, Train, Rocket, Anchor, MapPin,
-  
+  Car,
+  Bus,
+  Truck,
+  Plane,
+  Ship,
+  Bike,
+  Train,
+  Rocket,
+  Anchor,
+  MapPin,
+
   // Food
-  Coffee, Pizza, Apple, Cake, IceCream,
-  
+  Coffee,
+  Pizza,
+  Apple,
+  Cake,
+  IceCream,
+
   // Other
-  Bell, Calendar, Clock, Timer, Hourglass,
-  Lock, Unlock, Key, Shield, AlertTriangle,
-  Info, HelpCircle, CheckCircle, XCircle, AlertCircle,
-  Lightbulb, Zap as Lightning, Flame, Sparkles, Wand2,
-} from 'lucide-react';
+  Bell,
+  Calendar,
+  Clock,
+  Timer,
+  Hourglass,
+  Lock,
+  Unlock,
+  Key,
+  Shield,
+  AlertTriangle,
+  Info,
+  HelpCircle,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  Lightbulb,
+  Zap as Lightning,
+  Flame,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
 
 const iconCategories = {
   business: {
-    name: 'Business & Finance',
+    name: "Business & Finance",
     icons: [
-      { name: 'Briefcase', icon: Briefcase },
-      { name: 'Building', icon: Building },
-      { name: 'Store', icon: Store },
-      { name: 'TrendingUp', icon: TrendingUp },
-      { name: 'TrendingDown', icon: TrendingDown },
-      { name: 'BarChart', icon: BarChart3 },
-      { name: 'PieChart', icon: PieChart },
-      { name: 'Dollar', icon: DollarSign },
-      { name: 'CreditCard', icon: CreditCard },
-      { name: 'Wallet', icon: Wallet },
-      { name: 'Target', icon: Target },
-      { name: 'Award', icon: Award },
-      { name: 'Trophy', icon: Trophy },
+      { name: "Briefcase", icon: Briefcase },
+      { name: "Building", icon: Building },
+      { name: "Store", icon: Store },
+      { name: "TrendingUp", icon: TrendingUp },
+      { name: "TrendingDown", icon: TrendingDown },
+      { name: "BarChart", icon: BarChart3 },
+      { name: "PieChart", icon: PieChart },
+      { name: "Dollar", icon: DollarSign },
+      { name: "CreditCard", icon: CreditCard },
+      { name: "Wallet", icon: Wallet },
+      { name: "Target", icon: Target },
+      { name: "Award", icon: Award },
+      { name: "Trophy", icon: Trophy },
     ],
   },
   people: {
-    name: 'People & Users',
+    name: "People & Users",
     icons: [
-      { name: 'Users', icon: Users },
-      { name: 'User', icon: User },
-      { name: 'UserPlus', icon: UserPlus },
-      { name: 'UserMinus', icon: UserMinus },
-      { name: 'UserCheck', icon: UserCheck },
+      { name: "Users", icon: Users },
+      { name: "User", icon: User },
+      { name: "UserPlus", icon: UserPlus },
+      { name: "UserMinus", icon: UserMinus },
+      { name: "UserCheck", icon: UserCheck },
     ],
   },
   communication: {
-    name: 'Communication',
+    name: "Communication",
     icons: [
-      { name: 'Mail', icon: Mail },
-      { name: 'Send', icon: Send },
-      { name: 'MessageSquare', icon: MessageSquare },
-      { name: 'Phone', icon: Phone },
-      { name: 'Video', icon: Video },
-      { name: 'Mic', icon: Mic },
-      { name: 'Headphones', icon: Headphones },
-      { name: 'Wifi', icon: Wifi },
-      { name: 'Signal', icon: Signal },
+      { name: "Mail", icon: Mail },
+      { name: "Send", icon: Send },
+      { name: "MessageSquare", icon: MessageSquare },
+      { name: "Phone", icon: Phone },
+      { name: "Video", icon: Video },
+      { name: "Mic", icon: Mic },
+      { name: "Headphones", icon: Headphones },
+      { name: "Wifi", icon: Wifi },
+      { name: "Signal", icon: Signal },
     ],
   },
   ui: {
-    name: 'UI Elements',
+    name: "UI Elements",
     icons: [
-      { name: 'Home', icon: Home },
-      { name: 'Menu', icon: Menu },
-      { name: 'Settings', icon: Settings },
-      { name: 'Search', icon: Search },
-      { name: 'Filter', icon: Filter },
-      { name: 'Plus', icon: Plus },
-      { name: 'Minus', icon: Minus },
-      { name: 'X', icon: X },
-      { name: 'Check', icon: Check },
-      { name: 'ArrowRight', icon: ArrowRight },
+      { name: "Home", icon: Home },
+      { name: "Menu", icon: Menu },
+      { name: "Settings", icon: Settings },
+      { name: "Search", icon: Search },
+      { name: "Filter", icon: Filter },
+      { name: "Plus", icon: Plus },
+      { name: "Minus", icon: Minus },
+      { name: "X", icon: X },
+      { name: "Check", icon: Check },
+      { name: "ArrowRight", icon: ArrowRight },
     ],
   },
   files: {
-    name: 'Files & Folders',
+    name: "Files & Folders",
     icons: [
-      { name: 'File', icon: File },
-      { name: 'FileText', icon: FileText },
-      { name: 'Folder', icon: Folder },
-      { name: 'Download', icon: Download },
-      { name: 'Upload', icon: Upload },
-      { name: 'Save', icon: Save },
-      { name: 'Copy', icon: Copy },
-      { name: 'Trash', icon: Trash2 },
-      { name: 'Edit', icon: Edit },
+      { name: "File", icon: File },
+      { name: "FileText", icon: FileText },
+      { name: "Folder", icon: Folder },
+      { name: "Download", icon: Download },
+      { name: "Upload", icon: Upload },
+      { name: "Save", icon: Save },
+      { name: "Copy", icon: Copy },
+      { name: "Trash", icon: Trash2 },
+      { name: "Edit", icon: Edit },
     ],
   },
   media: {
-    name: 'Media',
+    name: "Media",
     icons: [
-      { name: 'Image', icon: Image },
-      { name: 'Video', icon: VideoIcon },
-      { name: 'Music', icon: Music },
-      { name: 'Camera', icon: Camera },
-      { name: 'Play', icon: Play },
-      { name: 'Pause', icon: Pause },
+      { name: "Image", icon: Image },
+      { name: "Video", icon: VideoIcon },
+      { name: "Music", icon: Music },
+      { name: "Camera", icon: Camera },
+      { name: "Play", icon: Play },
+      { name: "Pause", icon: Pause },
     ],
   },
   social: {
-    name: 'Social',
+    name: "Social",
     icons: [
-      { name: 'Heart', icon: Heart },
-      { name: 'Star', icon: Star },
-      { name: 'ThumbsUp', icon: ThumbsUp },
-      { name: 'Share', icon: Share2 },
-      { name: 'Bookmark', icon: Bookmark },
+      { name: "Heart", icon: Heart },
+      { name: "Star", icon: Star },
+      { name: "ThumbsUp", icon: ThumbsUp },
+      { name: "Share", icon: Share2 },
+      { name: "Bookmark", icon: Bookmark },
     ],
   },
   tech: {
-    name: 'Technology',
+    name: "Technology",
     icons: [
-      { name: 'Smartphone', icon: Smartphone },
-      { name: 'Laptop', icon: Laptop },
-      { name: 'Monitor', icon: Monitor },
-      { name: 'Cpu', icon: Cpu },
-      { name: 'Database', icon: Database },
-      { name: 'Cloud', icon: Cloud },
-      { name: 'Code', icon: Code },
-      { name: 'Github', icon: Github },
-      { name: 'Globe', icon: Globe },
+      { name: "Smartphone", icon: Smartphone },
+      { name: "Laptop", icon: Laptop },
+      { name: "Monitor", icon: Monitor },
+      { name: "Cpu", icon: Cpu },
+      { name: "Database", icon: Database },
+      { name: "Cloud", icon: Cloud },
+      { name: "Code", icon: Code },
+      { name: "Github", icon: Github },
+      { name: "Globe", icon: Globe },
     ],
   },
   other: {
-    name: 'Other',
+    name: "Other",
     icons: [
-      { name: 'Bell', icon: Bell },
-      { name: 'Calendar', icon: Calendar },
-      { name: 'Clock', icon: Clock },
-      { name: 'Lock', icon: Lock },
-      { name: 'Shield', icon: Shield },
-      { name: 'Lightbulb', icon: Lightbulb },
-      { name: 'Sparkles', icon: Sparkles },
-      { name: 'Info', icon: Info },
-      { name: 'CheckCircle', icon: CheckCircle },
+      { name: "Bell", icon: Bell },
+      { name: "Calendar", icon: Calendar },
+      { name: "Clock", icon: Clock },
+      { name: "Lock", icon: Lock },
+      { name: "Shield", icon: Shield },
+      { name: "Lightbulb", icon: Lightbulb },
+      { name: "Sparkles", icon: Sparkles },
+      { name: "Info", icon: Info },
+      { name: "CheckCircle", icon: CheckCircle },
     ],
   },
 };
 
 export function IconLibraryPanel() {
   const { canvas } = useEditorStore();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('business');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("business");
 
   const addIconToCanvas = async (IconComponent: any, iconName: string) => {
     if (!canvas) return;
@@ -212,8 +342,8 @@ export function IconLibraryPanel() {
       top: 100,
       width: 100,
       height: 100,
-      fill: '#3b82f6',
-      stroke: '#1e40af',
+      fill: "#3b82f6",
+      stroke: "#1e40af",
       strokeWidth: 2,
       rx: 10,
       ry: 10,
@@ -223,8 +353,8 @@ export function IconLibraryPanel() {
       left: 110,
       top: 140,
       fontSize: 12,
-      fill: '#ffffff',
-      fontFamily: 'Inter',
+      fill: "#ffffff",
+      fontFamily: "Inter",
     });
 
     const group = new fabric.Group([rect, text], {
@@ -242,19 +372,22 @@ export function IconLibraryPanel() {
     icons: Array<{ name: string; icon: any }>;
   };
 
-  const filteredCategories = Object.entries(iconCategories).reduce((acc, [key, category]) => {
-    if (!searchQuery) return { ...acc, [key]: category };
-    
-    const filteredIcons = category.icons.filter((icon) =>
-      icon.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    
-    if (filteredIcons.length > 0) {
-      acc[key] = { ...category, icons: filteredIcons };
-    }
-    
-    return acc;
-  }, {} as Record<string, IconCategory>);
+  const filteredCategories = Object.entries(iconCategories).reduce(
+    (acc, [key, category]) => {
+      if (!searchQuery) return { ...acc, [key]: category };
+
+      const filteredIcons = category.icons.filter((icon) =>
+        icon.name.toLowerCase().includes(searchQuery.toLowerCase()),
+      );
+
+      if (filteredIcons.length > 0) {
+        acc[key] = { ...category, icons: filteredIcons };
+      }
+
+      return acc;
+    },
+    {} as Record<string, IconCategory>,
+  );
 
   return (
     <div className="w-80 bg-white border-l border-gray-200 flex flex-col h-full shadow-sm">
@@ -270,11 +403,19 @@ export function IconLibraryPanel() {
       </div>
 
       {/* Category Tabs */}
-      <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="flex-1 flex flex-col">
+      <Tabs
+        value={selectedCategory}
+        onValueChange={setSelectedCategory}
+        className="flex-1 flex flex-col"
+      >
         <ScrollArea className="border-b">
           <TabsList className="w-full justify-start px-4 py-2 rounded-none bg-gradient-to-r from-purple-50 to-pink-50 inline-flex">
             {Object.entries(filteredCategories).map(([key, category]) => (
-              <TabsTrigger key={key} value={key} className="whitespace-nowrap font-medium data-[state=active]:bg-white data-[state=active]:text-purple-600">
+              <TabsTrigger
+                key={key}
+                value={key}
+                className="whitespace-nowrap font-medium data-[state=active]:bg-white data-[state=active]:text-purple-600"
+              >
                 {category.name}
               </TabsTrigger>
             ))}

@@ -80,7 +80,7 @@ function createMistralFallback(): GoogleGenerativeAI {
 // Initialize with lazy loading to avoid build-time errors
 let genAI: GoogleGenerativeAI | null = null;
 
-function getGenAI(): GoogleGenerativeAI {
+export function getGenAI(): GoogleGenerativeAI {
   if (!genAI) {
     if (isPlaceholderKey(GOOGLE_API_KEY)) {
       logger.warn(

@@ -60,7 +60,6 @@ const nextConfig = {
     ],
   },
   trailingSlash: false,
-  swcMinify: true,
   compress: true,
   poweredByHeader: false,
   experimental: {

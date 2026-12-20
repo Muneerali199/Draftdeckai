@@ -1,18 +1,29 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useEditorStore } from '@/lib/editor-store';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import React, { useState } from "react";
+import { useEditorStore } from "@/lib/editor-store";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Type, Square, Image, Palette, Shapes, Star,
-  BarChart3, Layout, Search, Sparkles,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { fabric } from 'fabric';
-import { textPresets as templateTextPresets, colorPalettes as templateColorPalettes } from '@/lib/template-data';
+  Type,
+  Square,
+  Image,
+  Palette,
+  Shapes,
+  Star,
+  BarChart3,
+  Layout,
+  Search,
+  Sparkles,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import * as fabric from "fabric";
+import {
+  textPresets as templateTextPresets,
+  colorPalettes as templateColorPalettes,
+} from "@/lib/template-data";
 
 // Build a combined text presets list from shared template data
 const textPresets = [
@@ -20,11 +31,11 @@ const textPresets = [
   ...(templateTextPresets.body || []),
   ...(templateTextPresets.emphasis || []),
 ].map((p: any, idx: number) => ({
-  id: p.name?.toLowerCase().replace(/\s+/g, '-') || `preset-${idx}`,
+  id: p.name?.toLowerCase().replace(/\s+/g, "-") || `preset-${idx}`,
   name: p.name || `Preset ${idx + 1}`,
   fontSize: p.size || p.fontSize || 18,
-  fontWeight: p.weight || 'normal',
-  color: p.color || '#111827',
+  fontWeight: p.weight || "normal",
+  color: p.color || "#111827",
 }));
 
 // Flatten color palettes
@@ -32,39 +43,39 @@ const colorPalettes = Object.values(templateColorPalettes).flat();
 
 // Shape Library
 const shapeLibrary = [
-  { id: 'rectangle', name: 'Rectangle', icon: 'rect' },
-  { id: 'circle', name: 'Circle', icon: 'circle' },
-  { id: 'triangle', name: 'Triangle', icon: 'triangle' },
-  { id: 'star', name: 'Star', icon: 'star' },
-  { id: 'heart', name: 'Heart', icon: 'heart' },
-  { id: 'hexagon', name: 'Hexagon', icon: 'hexagon' },
-  { id: 'pentagon', name: 'Pentagon', icon: 'pentagon' },
-  { id: 'arrow', name: 'Arrow', icon: 'arrow' },
+  { id: "rectangle", name: "Rectangle", icon: "rect" },
+  { id: "circle", name: "Circle", icon: "circle" },
+  { id: "triangle", name: "Triangle", icon: "triangle" },
+  { id: "star", name: "Star", icon: "star" },
+  { id: "heart", name: "Heart", icon: "heart" },
+  { id: "hexagon", name: "Hexagon", icon: "hexagon" },
+  { id: "pentagon", name: "Pentagon", icon: "pentagon" },
+  { id: "arrow", name: "Arrow", icon: "arrow" },
 ];
 
 // Chart Templates
 const chartTemplates = [
-  { id: 'bar', name: 'Bar Chart', type: 'bar' },
-  { id: 'line', name: 'Line Chart', type: 'line' },
-  { id: 'pie', name: 'Pie Chart', type: 'pie' },
-  { id: 'donut', name: 'Donut Chart', type: 'donut' },
+  { id: "bar", name: "Bar Chart", type: "bar" },
+  { id: "line", name: "Line Chart", type: "line" },
+  { id: "pie", name: "Pie Chart", type: "pie" },
+  { id: "donut", name: "Donut Chart", type: "donut" },
 ];
 
 export function DesignElementsPanel() {
   const { canvas } = useEditorStore();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('text');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState("text");
 
   const addTextToCanvas = (preset: any) => {
     if (!canvas) return;
 
-    const text = new fabric.IText('Double click to edit', {
+    const text = new fabric.IText("Double click to edit", {
       left: 100,
       top: 100,
-      fontFamily: 'Inter',
+      fontFamily: "Inter",
       fontSize: preset.fontSize,
       fontWeight: preset.fontWeight,
-      fontStyle: preset.fontStyle || 'normal',
+      fontStyle: preset.fontStyle || "normal",
       fill: preset.color,
     });
 
@@ -79,39 +90,39 @@ export function DesignElementsPanel() {
     let shape: fabric.Object;
 
     switch (shapeId) {
-      case 'rectangle':
+      case "rectangle":
         shape = new fabric.Rect({
           left: 100,
           top: 100,
           width: 200,
           height: 150,
-          fill: '#3b82f6',
-          stroke: '#1e40af',
+          fill: "#3b82f6",
+          stroke: "#1e40af",
           strokeWidth: 2,
         });
         break;
-      case 'circle':
+      case "circle":
         shape = new fabric.Circle({
           left: 100,
           top: 100,
           radius: 75,
-          fill: '#10b981',
-          stroke: '#059669',
+          fill: "#10b981",
+          stroke: "#059669",
           strokeWidth: 2,
         });
         break;
-      case 'triangle':
+      case "triangle":
         shape = new fabric.Triangle({
           left: 100,
           top: 100,
           width: 150,
           height: 130,
-          fill: '#f59e0b',
-          stroke: '#d97706',
+          fill: "#f59e0b",
+          stroke: "#d97706",
           strokeWidth: 2,
         });
         break;
-      case 'star':
+      case "star":
         const points = [];
         const outerRadius = 80;
         const innerRadius = 40;
@@ -126,8 +137,8 @@ export function DesignElementsPanel() {
         shape = new fabric.Polygon(points, {
           left: 100,
           top: 100,
-          fill: '#eab308',
-          stroke: '#ca8a04',
+          fill: "#eab308",
+          stroke: "#ca8a04",
           strokeWidth: 2,
         });
         break;
@@ -137,7 +148,7 @@ export function DesignElementsPanel() {
           top: 100,
           width: 150,
           height: 150,
-          fill: '#3b82f6',
+          fill: "#3b82f6",
         });
     }
 
@@ -150,7 +161,7 @@ export function DesignElementsPanel() {
     if (!canvas) return;
     const objects = canvas.getObjects();
     objects.forEach((obj, index) => {
-      obj.set('fill', colors[index % colors.length]);
+      obj.set("fill", colors[index % colors.length]);
     });
     canvas.renderAll();
   };
@@ -159,7 +170,9 @@ export function DesignElementsPanel() {
     <div className="w-80 bg-white border-r border-gray-200 flex flex-col h-full shadow-sm">
       {/* Header */}
       <div className="p-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
-        <h3 className="font-bold text-lg mb-3 text-gray-900">Design Elements</h3>
+        <h3 className="font-bold text-lg mb-3 text-gray-900">
+          Design Elements
+        </h3>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
@@ -172,25 +185,44 @@ export function DesignElementsPanel() {
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="flex-1 flex flex-col"
+      >
         <TabsList className="w-full justify-start px-4 py-2 border-b rounded-none bg-gradient-to-r from-blue-50 to-indigo-50">
-          <TabsTrigger value="text" className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600">
+          <TabsTrigger
+            value="text"
+            className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600"
+          >
             <Type className="w-4 h-4" />
             Text
           </TabsTrigger>
-          <TabsTrigger value="shapes" className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600">
+          <TabsTrigger
+            value="shapes"
+            className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600"
+          >
             <Square className="w-4 h-4" />
             Shapes
           </TabsTrigger>
-          <TabsTrigger value="colors" className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600">
+          <TabsTrigger
+            value="colors"
+            className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600"
+          >
             <Palette className="w-4 h-4" />
             Colors
           </TabsTrigger>
-          <TabsTrigger value="charts" className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600">
+          <TabsTrigger
+            value="charts"
+            className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600"
+          >
             <BarChart3 className="w-4 h-4" />
             Charts
           </TabsTrigger>
-          <TabsTrigger value="layouts" className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600">
+          <TabsTrigger
+            value="layouts"
+            className="flex items-center gap-2 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600"
+          >
             <Layout className="w-4 h-4" />
             Layouts
           </TabsTrigger>
@@ -200,7 +232,9 @@ export function DesignElementsPanel() {
           {/* Text Presets */}
           <TabsContent value="text" className="p-4 space-y-3 mt-0">
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-gray-900">Text Styles</h4>
+              <h4 className="text-sm font-semibold text-gray-900">
+                Text Styles
+              </h4>
               {textPresets.map((preset) => (
                 <Button
                   key={preset.id}
@@ -251,19 +285,21 @@ export function DesignElementsPanel() {
                   onClick={() => addShapeToCanvas(shape.id)}
                 >
                   <div className="w-12 h-12 flex items-center justify-center">
-                    {shape.id === 'circle' && (
+                    {shape.id === "circle" && (
                       <div className="w-10 h-10 rounded-full bg-primary/20 border-2 border-primary" />
                     )}
-                    {shape.id === 'rectangle' && (
+                    {shape.id === "rectangle" && (
                       <div className="w-10 h-8 bg-primary/20 border-2 border-primary" />
                     )}
-                    {shape.id === 'triangle' && (
+                    {shape.id === "triangle" && (
                       <div className="w-0 h-0 border-l-[20px] border-l-transparent border-r-[20px] border-r-transparent border-b-[35px] border-b-primary/40" />
                     )}
-                    {shape.id === 'star' && <Star className="w-10 h-10 text-primary" />}
-                    {!['circle', 'rectangle', 'triangle', 'star'].includes(shape.id) && (
-                      <Shapes className="w-10 h-10 text-primary" />
+                    {shape.id === "star" && (
+                      <Star className="w-10 h-10 text-primary" />
                     )}
+                    {!["circle", "rectangle", "triangle", "star"].includes(
+                      shape.id,
+                    ) && <Shapes className="w-10 h-10 text-primary" />}
                   </div>
                   <span className="text-xs">{shape.name}</span>
                 </Button>
@@ -297,7 +333,7 @@ export function DesignElementsPanel() {
                         if (!canvas) return;
                         const activeObject = canvas.getActiveObject();
                         if (activeObject) {
-                          activeObject.set('fill', color);
+                          activeObject.set("fill", color);
                           canvas.renderAll();
                         }
                       }}
@@ -320,18 +356,31 @@ export function DesignElementsPanel() {
             <div className="pt-4 border-t">
               <h4 className="text-sm font-medium mb-3">Custom Colors</h4>
               <div className="grid grid-cols-5 gap-2">
-                {['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', 
-                  '#8b5cf6', '#ec4899', '#64748b', '#000000', '#ffffff'].map((color) => (
+                {[
+                  "#ef4444",
+                  "#f97316",
+                  "#eab308",
+                  "#22c55e",
+                  "#3b82f6",
+                  "#8b5cf6",
+                  "#ec4899",
+                  "#64748b",
+                  "#000000",
+                  "#ffffff",
+                ].map((color) => (
                   <Button
                     key={color}
                     variant="outline"
                     className="h-10 p-0"
-                    style={{ backgroundColor: color, borderColor: color === '#ffffff' ? '#e5e7eb' : color }}
+                    style={{
+                      backgroundColor: color,
+                      borderColor: color === "#ffffff" ? "#e5e7eb" : color,
+                    }}
                     onClick={() => {
                       if (!canvas) return;
                       const activeObject = canvas.getActiveObject();
                       if (activeObject) {
-                        activeObject.set('fill', color);
+                        activeObject.set("fill", color);
                         canvas.renderAll();
                       }
                     }}
@@ -364,7 +413,14 @@ export function DesignElementsPanel() {
           <TabsContent value="layouts" className="p-4 space-y-3 mt-0">
             <h4 className="text-sm font-medium">Slide Layouts</h4>
             <div className="grid grid-cols-2 gap-3">
-              {['Title Slide', 'Two Column', 'Image + Text', 'Full Image', 'Comparison', 'Timeline'].map((layout) => (
+              {[
+                "Title Slide",
+                "Two Column",
+                "Image + Text",
+                "Full Image",
+                "Comparison",
+                "Timeline",
+              ].map((layout) => (
                 <Button
                   key={layout}
                   variant="outline"

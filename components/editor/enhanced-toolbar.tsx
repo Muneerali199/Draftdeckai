@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { fabric } from 'fabric';
-import { toPng } from 'html-to-image';
-import { useEditorStore } from '@/lib/editor-store';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { Input } from '@/components/ui/input';
-import { DiagramGenerator } from '@/components/diagram/diagram-generator';
+import React, { useState } from "react";
+import * as fabric from "fabric";
+import { toPng } from "html-to-image";
+import { useEditorStore } from "@/lib/editor-store";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { DiagramGenerator } from "@/components/diagram/diagram-generator";
 import {
   Dialog,
   DialogContent,
@@ -15,14 +15,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,48 +30,113 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
   DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
+} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { useToast } from '@/hooks/use-toast';
+} from "@/components/ui/tooltip";
+import { useToast } from "@/hooks/use-toast";
 import {
   // Selection & Navigation
-  MousePointer2, Hand, ZoomIn, ZoomOut, Maximize2, Move,
+  MousePointer2,
+  Hand,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Move,
   // Text Tools
-  Type, Bold, Italic, Underline, Strikethrough, Subscript, Superscript,
-  AlignLeft, AlignCenter, AlignRight, AlignJustify,
-  List, ListOrdered, Indent, Outdent, Quote,
+  Type,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  Subscript,
+  Superscript,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  List,
+  ListOrdered,
+  Indent,
+  Outdent,
+  Quote,
   // Shape Tools
-  Square, Circle, Triangle, Pentagon, Hexagon, Star,
-  Minus, ArrowRight, ArrowUp, ArrowDown, ArrowLeft,
+  Square,
+  Circle,
+  Triangle,
+  Pentagon,
+  Hexagon,
+  Star,
+  Minus,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
   // Image & Media
-  Image, Video, Music, Film, FileImage,
+  Image,
+  Video,
+  Music,
+  Film,
+  FileImage,
   // Drawing Tools
-  Pencil, Paintbrush, Eraser, Pen, Highlighter,
+  Pencil,
+  Paintbrush,
+  Eraser,
+  Pen,
+  Highlighter,
   // Design Tools
-  Palette, Pipette, Droplets, Sparkles, Wand2,
-  Grid3x3, Grid2x2, Ruler, Crosshair,
+  Palette,
+  Pipette,
+  Droplets,
+  Sparkles,
+  Wand2,
+  Grid3x3,
+  Grid2x2,
+  Ruler,
+  Crosshair,
   // Edit Tools
-  Copy, Scissors, Clipboard, Undo2, Redo2,
-  RotateCcw, RotateCw, FlipHorizontal, FlipVertical,
+  Copy,
+  Scissors,
+  Clipboard,
+  Undo2,
+  Redo2,
+  RotateCcw,
+  RotateCw,
+  FlipHorizontal,
+  FlipVertical,
   // Layer Tools
-  Layers, Eye, EyeOff, Lock, Unlock,
+  Layers,
+  Eye,
+  EyeOff,
+  Lock,
+  Unlock,
   // Advanced
-  Filter, Contrast, Sun, Moon, Zap,
-  Download, Upload, Save, FolderOpen,
-  Settings, Share2, Link, Code,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
+  Filter,
+  Contrast,
+  Sun,
+  Moon,
+  Zap,
+  Download,
+  Upload,
+  Save,
+  FolderOpen,
+  Settings,
+  Share2,
+  Link,
+  Code,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface EnhancedEditorToolbarProps {
   sessionId?: string;
 }
 
-export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps) {
+export function EnhancedEditorToolbar({
+  sessionId,
+}: EnhancedEditorToolbarProps) {
   const {
     canvas,
     activeTool,
@@ -94,9 +159,9 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
   } = useEditorStore();
 
   const [fontSize, setFontSize] = useState(16);
-  const [fontFamily, setFontFamily] = useState('Inter');
-  const [fillColor, setFillColor] = useState('#000000');
-  const [strokeColor, setStrokeColor] = useState('#000000');
+  const [fontFamily, setFontFamily] = useState("Inter");
+  const [fillColor, setFillColor] = useState("#000000");
+  const [strokeColor, setStrokeColor] = useState("#000000");
   const [isDiagramDialogOpen, setIsDiagramDialogOpen] = useState(false);
   const [isInsertingDiagram, setIsInsertingDiagram] = useState(false);
   const diagramDialogRef = React.useRef<HTMLDivElement>(null);
@@ -105,60 +170,63 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
   // Main Tool Categories
   const toolCategories = {
     selection: [
-      { id: 'select', icon: MousePointer2, label: 'Select', shortcut: 'V' },
-      { id: 'move', icon: Move, label: 'Move', shortcut: 'M' },
-      { id: 'pan', icon: Hand, label: 'Pan', shortcut: 'H' },
+      { id: "select", icon: MousePointer2, label: "Select", shortcut: "V" },
+      { id: "move", icon: Move, label: "Move", shortcut: "M" },
+      { id: "pan", icon: Hand, label: "Pan", shortcut: "H" },
     ],
-    text: [
-      { id: 'text', icon: Type, label: 'Text', shortcut: 'T' },
-    ],
+    text: [{ id: "text", icon: Type, label: "Text", shortcut: "T" }],
     shapes: [
-      { id: 'rectangle', icon: Square, label: 'Rectangle' },
-      { id: 'circle', icon: Circle, label: 'Circle' },
-      { id: 'triangle', icon: Triangle, label: 'Triangle' },
-      { id: 'star', icon: Star, label: 'Star' },
-      { id: 'pentagon', icon: Pentagon, label: 'Pentagon' },
-      { id: 'hexagon', icon: Hexagon, label: 'Hexagon' },
+      { id: "rectangle", icon: Square, label: "Rectangle" },
+      { id: "circle", icon: Circle, label: "Circle" },
+      { id: "triangle", icon: Triangle, label: "Triangle" },
+      { id: "star", icon: Star, label: "Star" },
+      { id: "pentagon", icon: Pentagon, label: "Pentagon" },
+      { id: "hexagon", icon: Hexagon, label: "Hexagon" },
     ],
     lines: [
-      { id: 'line', icon: Minus, label: 'Line' },
-      { id: 'arrow-right', icon: ArrowRight, label: 'Arrow Right' },
-      { id: 'arrow-up', icon: ArrowUp, label: 'Arrow Up' },
-      { id: 'arrow-down', icon: ArrowDown, label: 'Arrow Down' },
-      { id: 'arrow-left', icon: ArrowLeft, label: 'Arrow Left' },
+      { id: "line", icon: Minus, label: "Line" },
+      { id: "arrow-right", icon: ArrowRight, label: "Arrow Right" },
+      { id: "arrow-up", icon: ArrowUp, label: "Arrow Up" },
+      { id: "arrow-down", icon: ArrowDown, label: "Arrow Down" },
+      { id: "arrow-left", icon: ArrowLeft, label: "Arrow Left" },
     ],
     drawing: [
-      { id: 'draw', icon: Pencil, label: 'Pencil', shortcut: 'D' },
-      { id: 'brush', icon: Paintbrush, label: 'Brush', shortcut: 'B' },
-      { id: 'eraser', icon: Eraser, label: 'Eraser', shortcut: 'E' },
-      { id: 'pen', icon: Pen, label: 'Pen', shortcut: 'P' },
+      { id: "draw", icon: Pencil, label: "Pencil", shortcut: "D" },
+      { id: "brush", icon: Paintbrush, label: "Brush", shortcut: "B" },
+      { id: "eraser", icon: Eraser, label: "Eraser", shortcut: "E" },
+      { id: "pen", icon: Pen, label: "Pen", shortcut: "P" },
     ],
     media: [
-      { id: 'image', icon: Image, label: 'Image', shortcut: 'I' },
-      { id: 'video', icon: Video, label: 'Video' },
-      { id: 'music', icon: Music, label: 'Audio' },
+      { id: "image", icon: Image, label: "Image", shortcut: "I" },
+      { id: "video", icon: Video, label: "Video" },
+      { id: "music", icon: Music, label: "Audio" },
     ],
   };
 
   const textFormattingTools = [
-    { id: 'bold', icon: Bold, label: 'Bold', shortcut: 'Ctrl+B' },
-    { id: 'italic', icon: Italic, label: 'Italic', shortcut: 'Ctrl+I' },
-    { id: 'underline', icon: Underline, label: 'Underline', shortcut: 'Ctrl+U' },
-    { id: 'strikethrough', icon: Strikethrough, label: 'Strikethrough' },
+    { id: "bold", icon: Bold, label: "Bold", shortcut: "Ctrl+B" },
+    { id: "italic", icon: Italic, label: "Italic", shortcut: "Ctrl+I" },
+    {
+      id: "underline",
+      icon: Underline,
+      label: "Underline",
+      shortcut: "Ctrl+U",
+    },
+    { id: "strikethrough", icon: Strikethrough, label: "Strikethrough" },
   ];
 
   const alignmentTools = [
-    { id: 'align-left', icon: AlignLeft, label: 'Align Left' },
-    { id: 'align-center', icon: AlignCenter, label: 'Align Center' },
-    { id: 'align-right', icon: AlignRight, label: 'Align Right' },
-    { id: 'align-justify', icon: AlignJustify, label: 'Justify' },
+    { id: "align-left", icon: AlignLeft, label: "Align Left" },
+    { id: "align-center", icon: AlignCenter, label: "Align Center" },
+    { id: "align-right", icon: AlignRight, label: "Align Right" },
+    { id: "align-justify", icon: AlignJustify, label: "Justify" },
   ];
 
   const listTools = [
-    { id: 'bullet-list', icon: List, label: 'Bullet List' },
-    { id: 'numbered-list', icon: ListOrdered, label: 'Numbered List' },
-    { id: 'indent', icon: Indent, label: 'Increase Indent' },
-    { id: 'outdent', icon: Outdent, label: 'Decrease Indent' },
+    { id: "bullet-list", icon: List, label: "Bullet List" },
+    { id: "numbered-list", icon: ListOrdered, label: "Numbered List" },
+    { id: "indent", icon: Indent, label: "Increase Indent" },
+    { id: "outdent", icon: Outdent, label: "Decrease Indent" },
   ];
 
   const zoomLevels = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5, 8, 10];
@@ -173,17 +241,29 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
     if (!activeObject) return;
 
     switch (format) {
-      case 'bold':
-        (activeObject as any).set('fontWeight', (activeObject as any).fontWeight === 'bold' ? 'normal' : 'bold');
+      case "bold":
+        (activeObject as any).set(
+          "fontWeight",
+          (activeObject as any).fontWeight === "bold" ? "normal" : "bold",
+        );
         break;
-      case 'italic':
-        (activeObject as any).set('fontStyle', (activeObject as any).fontStyle === 'italic' ? 'normal' : 'italic');
+      case "italic":
+        (activeObject as any).set(
+          "fontStyle",
+          (activeObject as any).fontStyle === "italic" ? "normal" : "italic",
+        );
         break;
-      case 'underline':
-        (activeObject as any).set('underline', !(activeObject as any).underline);
+      case "underline":
+        (activeObject as any).set(
+          "underline",
+          !(activeObject as any).underline,
+        );
         break;
-      case 'strikethrough':
-        (activeObject as any).set('linethrough', !(activeObject as any).linethrough);
+      case "strikethrough":
+        (activeObject as any).set(
+          "linethrough",
+          !(activeObject as any).linethrough,
+        );
         break;
     }
     canvas.renderAll();
@@ -194,7 +274,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
     const activeObject = canvas.getActiveObject();
     if (!activeObject) return;
 
-    (activeObject as any).set('textAlign', alignment.replace('align-', ''));
+    (activeObject as any).set("textAlign", alignment.replace("align-", ""));
     canvas.renderAll();
   };
 
@@ -208,7 +288,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
     if (!canvas) return;
     const activeObject = canvas.getActiveObject();
     if (activeObject && (activeObject as any).fontSize) {
-      (activeObject as any).set('fontSize', size);
+      (activeObject as any).set("fontSize", size);
       canvas.renderAll();
     }
   };
@@ -218,7 +298,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
     if (!canvas) return;
     const activeObject = canvas.getActiveObject();
     if (activeObject && (activeObject as any).fontFamily) {
-      (activeObject as any).set('fontFamily', value);
+      (activeObject as any).set("fontFamily", value);
       canvas.renderAll();
     }
   };
@@ -229,7 +309,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
     if (!canvas) return;
     const activeObject = canvas.getActiveObject();
     if (activeObject) {
-      activeObject.set('fill', color);
+      activeObject.set("fill", color);
       canvas.renderAll();
     }
   };
@@ -237,20 +317,22 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
   const handleInsertDiagram = async () => {
     if (!canvas || !diagramDialogRef.current) {
       toast({
-        title: 'Canvas unavailable',
-        description: 'Please wait for the editor canvas to finish loading.',
-        variant: 'destructive',
+        title: "Canvas unavailable",
+        description: "Please wait for the editor canvas to finish loading.",
+        variant: "destructive",
       });
       return;
     }
 
-    const diagramElement = diagramDialogRef.current.querySelector('#mermaid-diagram') as HTMLElement | null;
+    const diagramElement = diagramDialogRef.current.querySelector(
+      "#mermaid-diagram",
+    ) as HTMLElement | null;
 
     if (!diagramElement) {
       toast({
-        title: 'Diagram not ready',
-        description: 'Generate or preview a valid diagram before inserting it.',
-        variant: 'destructive',
+        title: "Diagram not ready",
+        description: "Generate or preview a valid diagram before inserting it.",
+        variant: "destructive",
       });
       return;
     }
@@ -259,7 +341,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
 
     try {
       const dataUrl = await toPng(diagramElement, {
-        backgroundColor: '#ffffff',
+        backgroundColor: "#ffffff",
         cacheBust: true,
         pixelRatio: 2,
         quality: 1,
@@ -275,14 +357,14 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
             const scale = Math.min(
               maxWidth / (img.width || maxWidth),
               maxHeight / (img.height || maxHeight),
-              1
+              1,
             );
             img.set({
               left: logicalWidth / 2 - ((img.width || 0) * scale) / 2,
               top: logicalHeight / 2 - ((img.height || 0) * scale) / 2,
               scaleX: scale,
               scaleY: scale,
-              name: 'AI Diagram',
+              name: "AI Diagram",
               hasControls: true,
               selectable: true,
               lockUniScaling: false,
@@ -292,8 +374,8 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
             canvas.renderAll();
             setIsDiagramDialogOpen(false);
             toast({
-              title: 'Diagram inserted',
-              description: 'The diagram has been added to the canvas.',
+              title: "Diagram inserted",
+              description: "The diagram has been added to the canvas.",
             });
             resolve();
           } catch (e) {
@@ -302,11 +384,12 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
         });
       });
     } catch (error) {
-      console.error('Diagram insert error:', error);
+      console.error("Diagram insert error:", error);
       toast({
-        title: 'Insert failed',
-        description: 'Failed to convert the diagram into an image. Please try again.',
-        variant: 'destructive',
+        title: "Insert failed",
+        description:
+          "Failed to convert the diagram into an image. Please try again.",
+        variant: "destructive",
       });
     } finally {
       setIsInsertingDiagram(false);
@@ -321,7 +404,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           {/* File Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 font-semibold text-gray-900 hover:bg-white hover:text-blue-600">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 font-semibold text-gray-900 hover:bg-white hover:text-blue-600"
+              >
                 File
               </Button>
             </DropdownMenuTrigger>
@@ -349,7 +436,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           {/* Edit Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 font-semibold text-gray-900 hover:bg-white hover:text-blue-600">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 font-semibold text-gray-900 hover:bg-white hover:text-blue-600"
+              >
                 Edit
               </Button>
             </DropdownMenuTrigger>
@@ -358,7 +449,10 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
                 <Undo2 className="w-4 h-4 mr-2" />
                 Undo (Ctrl+Z)
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={redo} disabled={historyIndex >= history.length - 1}>
+              <DropdownMenuItem
+                onClick={redo}
+                disabled={historyIndex >= history.length - 1}
+              >
                 <Redo2 className="w-4 h-4 mr-2" />
                 Redo (Ctrl+Shift+Z)
               </DropdownMenuItem>
@@ -381,21 +475,27 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           {/* View Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 font-semibold text-gray-900 hover:bg-white hover:text-blue-600">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 font-semibold text-gray-900 hover:bg-white hover:text-blue-600"
+              >
                 View
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
               <DropdownMenuItem onClick={toggleGrid}>
                 <Grid3x3 className="w-4 h-4 mr-2" />
-                {showGrid ? 'Hide' : 'Show'} Grid
+                {showGrid ? "Hide" : "Show"} Grid
               </DropdownMenuItem>
               <DropdownMenuItem onClick={toggleGuides}>
                 <Ruler className="w-4 h-4 mr-2" />
-                {showGuides ? 'Hide' : 'Show'} Guides
+                {showGuides ? "Hide" : "Show"} Guides
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-                          <DropdownMenuLabel className="font-semibold text-gray-900">File</DropdownMenuLabel>
+              <DropdownMenuLabel className="font-semibold text-gray-900">
+                File
+              </DropdownMenuLabel>
               {zoomLevels.map((level) => (
                 <DropdownMenuItem key={level} onClick={() => setZoom(level)}>
                   {Math.round(level * 100)}%
@@ -486,7 +586,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
         </div>
 
         {/* Second Row: Main Tools */}
-                {/* Row 2 - Main Tool Palette */}
+        {/* Row 2 - Main Tool Palette */}
         <div className="flex items-center gap-1 px-4 py-3 border-b overflow-x-auto bg-white">
           {/* Selection Tools */}
           <div className="flex items-center gap-1">
@@ -494,18 +594,21 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
               <Tooltip key={tool.id}>
                 <TooltipTrigger asChild>
                   <Button
-                    variant={activeTool === tool.id ? 'default' : 'ghost'}
+                    variant={activeTool === tool.id ? "default" : "ghost"}
                     size="sm"
                     onClick={() => handleToolClick(tool.id)}
                     className={cn(
-                      'h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600',
-                      activeTool === tool.id && 'bg-blue-600 text-white hover:bg-blue-700'
+                      "h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600",
+                      activeTool === tool.id &&
+                        "bg-blue-600 text-white hover:bg-blue-700",
                     )}
                   >
                     <tool.icon className="w-4 h-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{tool.label} {tool.shortcut && `(${tool.shortcut})`}</TooltipContent>
+                <TooltipContent>
+                  {tool.label} {tool.shortcut && `(${tool.shortcut})`}
+                </TooltipContent>
               </Tooltip>
             ))}
           </div>
@@ -516,12 +619,13 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                variant={activeTool === 'text' ? 'default' : 'ghost'}
+                variant={activeTool === "text" ? "default" : "ghost"}
                 size="sm"
-                onClick={() => handleToolClick('text')}
+                onClick={() => handleToolClick("text")}
                 className={cn(
-                  'h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600',
-                  activeTool === 'text' && 'bg-blue-600 text-white hover:bg-blue-700'
+                  "h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600",
+                  activeTool === "text" &&
+                    "bg-blue-600 text-white hover:bg-blue-700",
                 )}
               >
                 <Type className="w-4 h-4" />
@@ -536,11 +640,12 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                variant={activeTool === 'shape' ? 'default' : 'ghost'}
+                variant={activeTool === "shape" ? "default" : "ghost"}
                 size="sm"
                 className={cn(
-                  'h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600',
-                  activeTool === 'shape' && 'bg-blue-600 text-white hover:bg-blue-700'
+                  "h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600",
+                  activeTool === "shape" &&
+                    "bg-blue-600 text-white hover:bg-blue-700",
                 )}
               >
                 <Square className="w-4 h-4" />
@@ -552,7 +657,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
                 <DropdownMenuItem
                   key={shape.id}
                   onClick={() => {
-                    setActiveTool('shape');
+                    setActiveTool("shape");
                     setActiveShape(shape.id as any);
                   }}
                 >
@@ -566,7 +671,7 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
                 <DropdownMenuItem
                   key={line.id}
                   onClick={() => {
-                    setActiveTool('shape');
+                    setActiveTool("shape");
                     setActiveShape(line.id as any);
                   }}
                 >
@@ -585,18 +690,21 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
               <Tooltip key={tool.id}>
                 <TooltipTrigger asChild>
                   <Button
-                    variant={activeTool === tool.id ? 'default' : 'ghost'}
+                    variant={activeTool === tool.id ? "default" : "ghost"}
                     size="sm"
                     onClick={() => handleToolClick(tool.id)}
                     className={cn(
-                      'h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600',
-                      activeTool === tool.id && 'bg-blue-600 text-white hover:bg-blue-700'
+                      "h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600",
+                      activeTool === tool.id &&
+                        "bg-blue-600 text-white hover:bg-blue-700",
                     )}
                   >
                     <tool.icon className="w-4 h-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{tool.label} {tool.shortcut && `(${tool.shortcut})`}</TooltipContent>
+                <TooltipContent>
+                  {tool.label} {tool.shortcut && `(${tool.shortcut})`}
+                </TooltipContent>
               </Tooltip>
             ))}
           </div>
@@ -609,18 +717,21 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
               <Tooltip key={tool.id}>
                 <TooltipTrigger asChild>
                   <Button
-                    variant={activeTool === tool.id ? 'default' : 'ghost'}
+                    variant={activeTool === tool.id ? "default" : "ghost"}
                     size="sm"
                     onClick={() => handleToolClick(tool.id)}
                     className={cn(
-                      'h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600',
-                      activeTool === tool.id && 'bg-blue-600 text-white hover:bg-blue-700'
+                      "h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600",
+                      activeTool === tool.id &&
+                        "bg-blue-600 text-white hover:bg-blue-700",
                     )}
                   >
                     <tool.icon className="w-4 h-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{tool.label} {tool.shortcut && `(${tool.shortcut})`}</TooltipContent>
+                <TooltipContent>
+                  {tool.label} {tool.shortcut && `(${tool.shortcut})`}
+                </TooltipContent>
               </Tooltip>
             ))}
           </div>
@@ -630,7 +741,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           {/* Design Tools */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600"
+              >
                 <Palette className="w-4 h-4" />
               </Button>
             </TooltipTrigger>
@@ -639,7 +754,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600"
+              >
                 <Pipette className="w-4 h-4" />
               </Button>
             </TooltipTrigger>
@@ -663,7 +782,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 w-9 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600"
+              >
                 <Wand2 className="w-4 h-4" />
               </Button>
             </TooltipTrigger>
@@ -691,12 +814,17 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           </Select>
 
           {/* Font Size */}
-          <Select value={fontSize.toString()} onValueChange={handleFontSizeChange}>
+          <Select
+            value={fontSize.toString()}
+            onValueChange={handleFontSizeChange}
+          >
             <SelectTrigger className="h-8 w-20 font-semibold text-gray-900 bg-white border-gray-300">
               <SelectValue>{fontSize}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {[8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72, 96, 128].map((size) => (
+              {[
+                8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72, 96, 128,
+              ].map((size) => (
                 <SelectItem key={size} value={size.toString()}>
                   {size}
                 </SelectItem>
@@ -753,7 +881,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
             {listTools.map((tool) => (
               <Tooltip key={tool.id}>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-gray-700 hover:bg-blue-50 hover:text-blue-600"
+                  >
                     <tool.icon className="w-4 h-4" />
                   </Button>
                 </TooltipTrigger>
@@ -796,12 +928,16 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
           </div>
         </div>
 
-        <Dialog open={isDiagramDialogOpen} onOpenChange={setIsDiagramDialogOpen}>
+        <Dialog
+          open={isDiagramDialogOpen}
+          onOpenChange={setIsDiagramDialogOpen}
+        >
           <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Insert Diagram</DialogTitle>
               <DialogDescription>
-                Generate or edit a diagram, then insert the rendered preview into the canvas.
+                Generate or edit a diagram, then insert the rendered preview
+                into the canvas.
               </DialogDescription>
             </DialogHeader>
 
@@ -817,8 +953,11 @@ export function EnhancedEditorToolbar({ sessionId }: EnhancedEditorToolbarProps)
               >
                 Cancel
               </Button>
-              <Button onClick={handleInsertDiagram} disabled={isInsertingDiagram || !canvas}>
-                {isInsertingDiagram ? 'Inserting...' : 'Insert Diagram'}
+              <Button
+                onClick={handleInsertDiagram}
+                disabled={isInsertingDiagram || !canvas}
+              >
+                {isInsertingDiagram ? "Inserting..." : "Insert Diagram"}
               </Button>
             </DialogFooter>
           </DialogContent>

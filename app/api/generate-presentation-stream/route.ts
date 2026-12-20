@@ -3,15 +3,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { createEnhancedPresentationPrompt } from "@/lib/prompts/enhanced-presentation-prompt";
 import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
+import { getGenAI } from "@/lib/gemini";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
 );
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
+function getOpenAIClient(): OpenAI | null {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key || key.includes("your-") || key.includes("placeholder")) {
+    return null;
+  }
+  return new OpenAI({ apiKey: key });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -56,17 +61,31 @@ export async function POST(req: NextRequest) {
         const encoder = new TextEncoder();
 
         try {
-          const completion = await openai.chat.completions.create({
-            model: "gpt-4o-mini",
-            messages: [{ role: "user", content: prompt }],
-            stream: true,
-            max_tokens: 4000,
-          });
+          const openai = getOpenAIClient();
 
-          for await (const chunk of completion) {
-            const content = chunk.choices[0]?.delta?.content ?? "";
+          if (openai) {
+            const completion = await openai.chat.completions.create({
+              model: "gpt-4o-mini",
+              messages: [{ role: "user", content: prompt }],
+              stream: true,
+              max_tokens: 4000,
+            });
+
+            for await (const chunk of completion) {
+              const content = chunk.choices[0]?.delta?.content ?? "";
+              if (content) {
+                // SSE format: "data: {json}\n\n"
+                const sseData = JSON.stringify({ content });
+                controller.enqueue(encoder.encode(`data: ${sseData}\n\n`));
+              }
+            }
+          } else {
+            const model = getGenAI().getGenerativeModel({
+              model: "gemini-1.5-flash",
+            });
+            const result = await model.generateContent(prompt);
+            const content = result.response.text();
             if (content) {
-              // SSE format: "data: {json}\n\n"
               const sseData = JSON.stringify({ content });
               controller.enqueue(encoder.encode(`data: ${sseData}\n\n`));
             }
