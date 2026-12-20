@@ -1,7 +1,5 @@
-import { NextRequest } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+import { NextRequest } from "next/server";
+import { getGenAI } from "@/lib/gemini";
 
 async function fetchGitHubMetaData(repoUrl: string) {
   try {
@@ -10,11 +8,14 @@ async function fetchGitHubMetaData(repoUrl: string) {
     if (!match) return null;
 
     const [_, owner, repo] = match;
-    const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-      headers: {
-        'User-Agent': 'Draftdeckai-Portfolio-Hub'
-      }
-    });
+    const repoResponse = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}`,
+      {
+        headers: {
+          "User-Agent": "Draftdeckai-Portfolio-Hub",
+        },
+      },
+    );
     const repoData = await repoResponse.json();
 
     return {
@@ -33,27 +34,30 @@ export async function POST(req: NextRequest) {
     const { projectInput, githubUrl, targetRole } = await req.json();
 
     if (!projectInput && !githubUrl) {
-      return Response.json({ error: 'Missing project details or GitHub URL' }, { status: 400 });
+      return Response.json(
+        { error: "Missing project details or GitHub URL" },
+        { status: 400 },
+      );
     }
 
-    let ContextString = projectInput || '';
+    let ContextString = projectInput || "";
 
     if (githubUrl) {
       const gitMeta = await fetchGitHubMetaData(githubUrl);
       if (gitMeta) {
-        ContextString += `\n[GitHub Repository Meta Data] Name: ${gitMeta.name}. Description: ${gitMeta.description}. Tech Stack/Topics: ${gitMeta.topics.join(', ')}.`;
+        ContextString += `\n[GitHub Repository Meta Data] Name: ${gitMeta.name}. Description: ${gitMeta.description}. Tech Stack/Topics: ${gitMeta.topics.join(", ")}.`;
       }
     }
 
-    const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',
-      generationConfig: { responseMimeType: "application/json" } 
+    const model = getGenAI().getGenerativeModel({
+      model: "gemini-1.5-flash",
+      generationConfig: { responseMimeType: "application/json" },
     });
 
     const systemPrompt = `
       You are the core orchestration engine for Draftdeck AI. Your job is to take a raw technical project description and generate a structured JSON containing specific assets for 4 different tools: Resume Builder, Diagram Builder (Mermaid.js), Presentation Creator, and Letter Generator.
       
-      Target Role Context: ${targetRole || 'Software Engineer / Full Stack Developer'}
+      Target Role Context: ${targetRole || "Software Engineer / Full Stack Developer"}
 
       Return strictly valid JSON matching this TypeScript interface structure:
       {
@@ -81,18 +85,25 @@ export async function POST(req: NextRequest) {
 
     const result = await model.generateContent([
       { text: systemPrompt },
-      { text: `Analyze this project data and generate the assets: ${ContextString}` }
+      {
+        text: `Analyze this project data and generate the assets: ${ContextString}`,
+      },
     ]);
 
     const responseText = result.response.text();
-    
-    const cleanJson = responseText.replace(/```json/gi, '').replace(/```/g, '').trim();
+
+    const cleanJson = responseText
+      .replace(/```json/gi, "")
+      .replace(/```/g, "")
+      .trim();
     const orchestratedPayload = JSON.parse(cleanJson);
 
     return Response.json({ success: true, data: orchestratedPayload });
-
   } catch (error: any) {
-    console.error('Orchestration Hub Error:', error);
-    return Response.json({ error: 'Failed to process project data', details: error.message }, { status: 500 });
+    console.error("Orchestration Hub Error:", error);
+    return Response.json(
+      { error: "Failed to process project data", details: error.message },
+      { status: 500 },
+    );
   }
 }

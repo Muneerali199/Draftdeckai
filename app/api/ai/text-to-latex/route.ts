@@ -1,11 +1,9 @@
 import { logger } from "@/lib/logger";
 import type { NextRequest } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getGenAI } from "@/lib/gemini";
 import { z } from "zod";
 
 const { NextResponse } = require("next/server");
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
 const textToLatexSchema = z.object({
   text: z
@@ -36,7 +34,7 @@ export async function POST(request: NextRequest) {
     const outputType = documentType || "resume";
 
     // Initialize Gemini model
-    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const model = getGenAI().getGenerativeModel({ model: "gemini-pro" });
 
     const prompt = `Convert the following ${outputType} text into professional LaTeX code.
 Use the article document class with appropriate packages for a modern ${outputType}.

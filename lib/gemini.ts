@@ -1,6 +1,5 @@
 import { logger } from "@/lib/logger";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { Mistral } from "@mistralai/mistralai";
 
 import type {
   ATSScoreData,
@@ -34,41 +33,131 @@ function isPlaceholderKey(key?: string): boolean {
   );
 }
 
-// Mistral fallback keeps AI generation working when no Gemini key is configured.
-function createMistralFallback(): GoogleGenerativeAI {
-  if (isPlaceholderKey(MISTRAL_API_KEY)) {
+// Fallback providers keep AI generation working when no Gemini key is configured.
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+const MISTRAL_MODEL = process.env.MISTRAL_MODEL || "mistral-small-latest";
+
+async function generateWithGroq(prompt: string): Promise<string> {
+  const response = await fetch(
+    "https://api.groq.com/openai/v1/chat/completions",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${GROQ_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.4,
+        max_tokens: 8192,
+      }),
+    },
+  );
+
+  if (!response.ok) {
     throw new Error(
-      "No AI provider configured. Set GEMINI_API_KEY or MISTRAL_API_KEY.",
+      `Groq API error (${response.status}): ${await response.text()}`,
     );
   }
 
-  const mistral = new Mistral({ apiKey: MISTRAL_API_KEY as string });
+  const data = await response.json();
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error("Groq returned an empty response");
+  }
+  return String(content);
+}
+
+async function generateWithMistral(prompt: string): Promise<string> {
+  const response = await fetch("https://api.mistral.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${MISTRAL_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: MISTRAL_MODEL,
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.4,
+      max_tokens: 8192,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Mistral API error (${response.status}): ${await response.text()}`,
+    );
+  }
+
+  const data = await response.json();
+  const content = data.choices?.[0]?.message?.content ?? "";
+  return typeof content === "string" ? content : JSON.stringify(content);
+}
+
+function promptToText(prompt: unknown): string {
+  if (typeof prompt === "string") return prompt;
+  if (Array.isArray(prompt)) {
+    return prompt
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && typeof part === "object" && "text" in part) {
+          return String((part as { text?: unknown }).text ?? "");
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  return String(prompt ?? "");
+}
+
+function createFallbackClient(): GoogleGenerativeAI {
+  const providers: Array<{
+    name: string;
+    generate: (prompt: string) => Promise<string>;
+  }> = [];
+
+  if (!isPlaceholderKey(GROQ_API_KEY)) {
+    providers.push({ name: "Groq", generate: generateWithGroq });
+  }
+  if (!isPlaceholderKey(MISTRAL_API_KEY)) {
+    providers.push({ name: "Mistral", generate: generateWithMistral });
+  }
+
+  if (providers.length === 0) {
+    throw new Error(
+      "No AI provider configured. Set GEMINI_API_KEY, GROQ_API_KEY, or MISTRAL_API_KEY.",
+    );
+  }
 
   const client = {
     getGenerativeModel() {
       return {
-        async generateContent(prompt: string) {
-          const response = await mistral.chat.complete({
-            model: "mistral-small-latest",
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0.4,
-            maxTokens: 8192,
-          });
-
-          let content = response.choices?.[0]?.message?.content ?? "";
-          if (Array.isArray(content)) {
-            content = content
-              .map((part: any) =>
-                typeof part === "string" ? part : (part?.text ?? ""),
-              )
-              .join("");
+        async generateContent(prompt: unknown) {
+          const promptText = promptToText(prompt);
+          let lastError: unknown;
+          for (const provider of providers) {
+            try {
+              const content = await provider.generate(promptText);
+              return {
+                response: {
+                  text: () => content,
+                },
+              };
+            } catch (error) {
+              lastError = error;
+              logger.warn(
+                null,
+                `AI provider ${provider.name} failed; trying next provider.`,
+                error,
+              );
+            }
           }
-
-          return {
-            response: {
-              text: () => String(content),
-            },
-          };
+          throw lastError instanceof Error
+            ? lastError
+            : new Error("All AI providers failed");
         },
       };
     },
@@ -85,13 +174,13 @@ export function getGenAI(): GoogleGenerativeAI {
     if (isPlaceholderKey(GOOGLE_API_KEY)) {
       logger.warn(
         null,
-        "GEMINI_API_KEY is not configured; using Mistral fallback.",
+        "GEMINI_API_KEY is not configured; using fallback AI provider.",
       );
-      genAI = createMistralFallback();
+      genAI = createFallbackClient();
       return genAI;
     }
     try {
-      genAI = new GoogleGenerativeAI(GOOGLE_API_KEY);
+      genAI = new GoogleGenerativeAI(GOOGLE_API_KEY as string);
     } catch (error) {
       console.error("Failed to initialize Google Generative AI:", error);
       throw new Error("Failed to initialize Google Generative AI.");
