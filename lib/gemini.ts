@@ -1,5 +1,6 @@
 import { logger } from "@/lib/logger";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { Mistral } from "@mistralai/mistralai";
 
 import type {
   ATSScoreData,
@@ -19,14 +20,75 @@ import type {
 
 // Get API key with fallback for build time - support both env var names
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
+const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY;
+
+function isPlaceholderKey(key?: string): boolean {
+  if (!key) return true;
+  const value = key.trim().toLowerCase();
+  return (
+    value === "" ||
+    value === "undefined" ||
+    value.includes("your-") ||
+    value.includes("your_") ||
+    value.includes("placeholder")
+  );
+}
+
+// Mistral fallback keeps AI generation working when no Gemini key is configured.
+function createMistralFallback(): GoogleGenerativeAI {
+  if (isPlaceholderKey(MISTRAL_API_KEY)) {
+    throw new Error(
+      "No AI provider configured. Set GEMINI_API_KEY or MISTRAL_API_KEY.",
+    );
+  }
+
+  const mistral = new Mistral({ apiKey: MISTRAL_API_KEY as string });
+
+  const client = {
+    getGenerativeModel() {
+      return {
+        async generateContent(prompt: string) {
+          const response = await mistral.chat.complete({
+            model: "mistral-small-latest",
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0.4,
+            maxTokens: 8192,
+          });
+
+          let content = response.choices?.[0]?.message?.content ?? "";
+          if (Array.isArray(content)) {
+            content = content
+              .map((part: any) =>
+                typeof part === "string" ? part : (part?.text ?? ""),
+              )
+              .join("");
+          }
+
+          return {
+            response: {
+              text: () => String(content),
+            },
+          };
+        },
+      };
+    },
+  };
+
+  return client as unknown as GoogleGenerativeAI;
+}
 
 // Initialize with lazy loading to avoid build-time errors
 let genAI: GoogleGenerativeAI | null = null;
 
 function getGenAI(): GoogleGenerativeAI {
   if (!genAI) {
-    if (!GOOGLE_API_KEY) {
-      throw new Error("GEMINI_API_KEY environment variable is not set.");
+    if (isPlaceholderKey(GOOGLE_API_KEY)) {
+      logger.warn(
+        null,
+        "GEMINI_API_KEY is not configured; using Mistral fallback.",
+      );
+      genAI = createMistralFallback();
+      return genAI;
     }
     try {
       genAI = new GoogleGenerativeAI(GOOGLE_API_KEY);
@@ -47,90 +109,96 @@ function extractJsonFromMarkdown(text: string): string {
 async function retryWithBackoff<T>(
   fn: () => Promise<T>,
   maxRetries: number = 3,
-  initialDelay: number = 1000
+  initialDelay: number = 1000,
 ): Promise<T> {
   let lastError: unknown;
-  
+
   for (let i = 0; i < maxRetries; i++) {
     try {
       return await fn();
     } catch (error: any) {
       lastError = error;
-      
+
       // Check if it's a 503 (overloaded) or 429 (rate limit) error
       const isRetryable = error?.status === 503 || error?.status === 429;
-      
+
       if (!isRetryable || i === maxRetries - 1) {
         throw error;
       }
-      
+
       // Exponential backoff: 1s, 2s, 4s
       const delay = initialDelay * Math.pow(2, i);
-      logger.info(null, `⏳ API overloaded, retrying in ${delay}ms... (attempt ${i + 1}/${maxRetries})`)
-      await new Promise(resolve => setTimeout(resolve, delay));
+      logger.info(
+        null,
+        `⏳ API overloaded, retrying in ${delay}ms... (attempt ${i + 1}/${maxRetries})`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
-  
+
   throw lastError;
 }
 
 async function validateApiConnection() {
   try {
     // Skip API validation during build time
-    if (process.env.NODE_ENV === 'production' && !process.env.RUNTIME_ENV) {
+    if (process.env.NODE_ENV === "production" && !process.env.RUNTIME_ENV) {
       return true;
     }
-    
+
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     // Use retry logic for validation
     await retryWithBackoff(async () => {
       await model.generateContent("test");
     });
-    
+
     return true;
   } catch (error: unknown) {
     const err = error as any;
     console.error("API Connection Test Failed:", err);
 
-    
     // Don't throw during build time
-    if (process.env.NODE_ENV === 'production' && !process.env.RUNTIME_ENV) {
+    if (process.env.NODE_ENV === "production" && !process.env.RUNTIME_ENV) {
       return true;
     }
-    
+
     // Provide more helpful error messages
     const apiErr = err as { status?: number };
     if (apiErr?.status === 503) {
-      throw new Error("Google AI service is temporarily overloaded. Please try again in a few moments.");
+      throw new Error(
+        "Google AI service is temporarily overloaded. Please try again in a few moments.",
+      );
     } else if (apiErr?.status === 429) {
-      throw new Error("Rate limit exceeded. Please wait a moment before trying again.");
+      throw new Error(
+        "Rate limit exceeded. Please wait a moment before trying again.",
+      );
     } else if (apiErr?.status === 401 || apiErr?.status === 403) {
-      throw new Error("Invalid API key. Please check your GEMINI_API_KEY environment variable.");
+      throw new Error(
+        "Invalid API key. Please check your GEMINI_API_KEY environment variable.",
+      );
     }
 
-    
     throw new Error("Unable to connect to Google Generative AI API.");
   }
 }
 
 // ENHANCED ATS-OPTIMIZED RESUME GENERATOR (FREE TEXT INPUT)
-export async function generateResume({ 
-  prompt, 
-  name, 
-  email 
-}: { 
-  prompt: string; 
-  name: string; 
+export async function generateResume({
+  prompt,
+  name,
+  email,
+}: {
+  prompt: string;
+  name: string;
   email: string;
 }) {
   try {
-    logger.info(null, "🚀 Starting resume generation with Gemini 2.0 Flash...")
-    
+    logger.info(null, "🚀 Starting resume generation with Gemini 2.0 Flash...");
 
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     // ENHANCED SYSTEM PROMPT FOR 85%+ ATS SCORES
     const systemPrompt = `You are an expert ATS-optimized resume writer. Create a professional, ATS-friendly resume based on this job description/requirement: "${prompt}".
 
@@ -237,118 +305,139 @@ export async function generateResume({
 
     CRITICAL: Return ONLY valid JSON. No markdown, no explanations, ONLY the JSON object.`;
 
-    
-    
     // Use retry logic for the main generation request
     const result = await retryWithBackoff(async () => {
       return await model.generateContent(systemPrompt);
     });
-    
+
     if (!result || !result.response) {
       throw new Error("No response received from Gemini API");
     }
 
     const response = result.response;
-    logger.info(null, "✅ Gemini API response received")
-    
+    logger.info(null, "✅ Gemini API response received");
+
     const rawText = response.text();
-    logger.info(null, "📝 Raw response length:", rawText.length)
-    
+    logger.info(null, "📝 Raw response length:", rawText.length);
+
     const jsonText = extractJsonFromMarkdown(rawText);
-    logger.info(null, "🔍 Extracted JSON length:", jsonText.length)
-    
+    logger.info(null, "🔍 Extracted JSON length:", jsonText.length);
+
     const parsedResume = JSON.parse(jsonText);
-    logger.info(null, "✅ Resume JSON parsed successfully")
-    
+    logger.info(null, "✅ Resume JSON parsed successfully");
+
     // VALIDATE and ENHANCE the generated resume
     const validatedResume = {
       name: parsedResume.name || name,
       email: parsedResume.email || email,
       phone: parsedResume.phone || "+1 (555) 123-4567",
       location: parsedResume.location || "City, State",
-      summary: parsedResume.summary || "Professional with expertise in the field.",
-      experience: Array.isArray(parsedResume.experience) && parsedResume.experience.length > 0 
-        ? parsedResume.experience 
-        : [{
-            title: "Professional",
-            company: "Company Name",
-            location: "City, State",
-            date: "01/2020 - Present",
-            description: [
-              "• Delivered high-impact projects with measurable results",
-              "• Collaborated with cross-functional teams to achieve organizational goals",
-              "• Implemented best practices to improve efficiency and quality"
-            ]
-          }],
-      education: Array.isArray(parsedResume.education) && parsedResume.education.length > 0
-        ? parsedResume.education
-        : [{
-            degree: "Bachelor's Degree",
-            institution: "University",
-            location: "City, State",
-            date: "05/2020",
-            gpa: "",
-            honors: ""
-          }],
+      summary:
+        parsedResume.summary || "Professional with expertise in the field.",
+      experience:
+        Array.isArray(parsedResume.experience) &&
+        parsedResume.experience.length > 0
+          ? parsedResume.experience
+          : [
+              {
+                title: "Professional",
+                company: "Company Name",
+                location: "City, State",
+                date: "01/2020 - Present",
+                description: [
+                  "• Delivered high-impact projects with measurable results",
+                  "• Collaborated with cross-functional teams to achieve organizational goals",
+                  "• Implemented best practices to improve efficiency and quality",
+                ],
+              },
+            ],
+      education:
+        Array.isArray(parsedResume.education) &&
+        parsedResume.education.length > 0
+          ? parsedResume.education
+          : [
+              {
+                degree: "Bachelor's Degree",
+                institution: "University",
+                location: "City, State",
+                date: "05/2020",
+                gpa: "",
+                honors: "",
+              },
+            ],
       skills: parsedResume.skills || {
         technical: ["Microsoft Office", "Data Analysis", "Project Management"],
         programming: [],
         tools: ["Excel", "PowerPoint", "Outlook"],
-        soft: ["Communication", "Leadership", "Problem Solving", "Team Collaboration"]
+        soft: [
+          "Communication",
+          "Leadership",
+          "Problem Solving",
+          "Team Collaboration",
+        ],
       },
       projects: parsedResume.projects || [],
-      certifications: parsedResume.certifications || []
+      certifications: parsedResume.certifications || [],
     };
 
-    
     return validatedResume;
-    
   } catch (error: unknown) {
     const err = error as any;
     console.error("❌ Error generating resume:", err);
 
-    
     // Provide detailed error information
     if (error instanceof Error) {
       console.error("Error details:", {
         message: error.message,
-        stack: error.stack?.split('\n').slice(0, 3)
+        stack: error.stack?.split("\n").slice(0, 3),
       });
     }
-    
+
     // Return more specific error messages based on error type
     if (err?.status === 503) {
-      throw new Error('Google AI service is temporarily overloaded. Please try again in a few moments.');
+      throw new Error(
+        "Google AI service is temporarily overloaded. Please try again in a few moments.",
+      );
     } else if (err?.status === 429) {
-      throw new Error('Rate limit exceeded. Please wait a moment before trying again.');
+      throw new Error(
+        "Rate limit exceeded. Please wait a moment before trying again.",
+      );
     } else if (err?.status === 401 || err?.status === 403) {
-      throw new Error('Invalid API key. Please check your GEMINI_API_KEY environment variable.');
-    } else if (error instanceof Error && error.message.includes('API key')) {
-      throw new Error('Gemini API key not configured. Please set GOOGLE_API_KEY in environment variables.');
-    } else if (error instanceof Error && error.message.includes('quota')) {
-      throw new Error('API quota exceeded. Please try again later.');
-    } else if (error instanceof Error && error.message.includes('JSON')) {
-      throw new Error('Failed to parse AI response. Please try again with different input.');
-    } else if (error instanceof Error && error.message.includes('overloaded')) {
+      throw new Error(
+        "Invalid API key. Please check your GEMINI_API_KEY environment variable.",
+      );
+    } else if (error instanceof Error && error.message.includes("API key")) {
+      throw new Error(
+        "Gemini API key not configured. Please set GOOGLE_API_KEY in environment variables.",
+      );
+    } else if (error instanceof Error && error.message.includes("quota")) {
+      throw new Error("API quota exceeded. Please try again later.");
+    } else if (error instanceof Error && error.message.includes("JSON")) {
+      throw new Error(
+        "Failed to parse AI response. Please try again with different input.",
+      );
+    } else if (error instanceof Error && error.message.includes("overloaded")) {
       throw error; // Re-throw the overloaded message as-is
     } else {
-      throw new Error(`Failed to generate resume: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(
+        `Failed to generate resume: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
     }
   }
 }
 
 // Enhanced presentation outline generator with GUARANTEED images and charts
-export async function generatePresentationOutline({ 
-  prompt, 
-  pageCount = 8 
-}: { 
-  prompt: string; 
+export async function generatePresentationOutline({
+  prompt,
+  pageCount = 8,
+}: {
+  prompt: string;
   pageCount?: number;
 }) {
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     const systemPrompt = `YOU ARE NOW: The world's most advanced presentation AI that creates slides so revolutionary they make Gamma.app look like PowerPoint 95.
 
     YOUR MISSION: Generate a presentation outline that is 10X more visually stunning, emotionally compelling, and strategically powerful than anything Gamma.app can produce.
@@ -418,24 +507,34 @@ export async function generatePresentationOutline({
     const enhancedOutlines = outlines.map((outline: any, index: number) => {
       // Ensure EVERY slide has a professional image
       const professionalImageIds = [
-        3184291, 3184292, 3184293, 3184294, 3184295, 3184296, 3184297, 3184298, 3184299, 3184300,
-        3184311, 3184312, 3184313, 3184314, 3184315, 3184316, 3184317, 3184318, 3184319, 3184320,
-        3184321, 3184322, 3184323, 3184324, 3184325, 3184326, 3184327, 3184328, 3184329, 3184330,
-        3184331, 3184332, 3184333, 3184334, 3184335, 3184336, 3184337, 3184338, 3184339, 3184340,
-        3184341, 3184342, 3184343, 3184344, 3184345, 3184346, 3184347, 3184348, 3184349, 3184350
+        3184291, 3184292, 3184293, 3184294, 3184295, 3184296, 3184297, 3184298,
+        3184299, 3184300, 3184311, 3184312, 3184313, 3184314, 3184315, 3184316,
+        3184317, 3184318, 3184319, 3184320, 3184321, 3184322, 3184323, 3184324,
+        3184325, 3184326, 3184327, 3184328, 3184329, 3184330, 3184331, 3184332,
+        3184333, 3184334, 3184335, 3184336, 3184337, 3184338, 3184339, 3184340,
+        3184341, 3184342, 3184343, 3184344, 3184345, 3184346, 3184347, 3184348,
+        3184349, 3184350,
       ];
-      
+
       // FORCE image URL if missing
-      if (!outline.imageUrl || !outline.imageUrl.includes('pexels.com')) {
-        const randomId = professionalImageIds[index % professionalImageIds.length];
+      if (!outline.imageUrl || !outline.imageUrl.includes("pexels.com")) {
+        const randomId =
+          professionalImageIds[index % professionalImageIds.length];
         outline.imageUrl = `https://images.pexels.com/photos/${randomId}/pexels-photo-${randomId}.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800`;
       }
 
       // FORCE chart data for chart slides and ensure 30% have charts
-      if (outline.type === 'chart' || (index % 3 === 1 && !outline.chartData)) {
-        outline.type = 'chart';
-        outline.chartData = outline.chartData || generateProfessionalChartData('bar', prompt);
-        outline.chartData.colors = outline.chartData.colors || ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6"];
+      if (outline.type === "chart" || (index % 3 === 1 && !outline.chartData)) {
+        outline.type = "chart";
+        outline.chartData =
+          outline.chartData || generateProfessionalChartData("bar", prompt);
+        outline.chartData.colors = outline.chartData.colors || [
+          "#3B82F6",
+          "#10B981",
+          "#F59E0B",
+          "#EF4444",
+          "#8B5CF6",
+        ];
         outline.chartData.showLegend = true;
         outline.chartData.showGrid = true;
         outline.chartData.title = outline.chartData.title || outline.title;
@@ -443,7 +542,11 @@ export async function generatePresentationOutline({
 
       // FORCE professional image queries if missing
       if (!outline.imageQuery) {
-        outline.imageQuery = generateProfessionalImageQuery(outline.type, outline.title, prompt);
+        outline.imageQuery = generateProfessionalImageQuery(
+          outline.type,
+          outline.title,
+          prompt,
+        );
       }
 
       return outline;
@@ -452,16 +555,18 @@ export async function generatePresentationOutline({
     return enhancedOutlines.slice(0, pageCount);
   } catch (error) {
     console.error("Error generating presentation outline:", error);
-    throw new Error(`Failed to generate presentation outline: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate presentation outline: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // Enhanced full presentation generator with GUARANTEED visuals
-export async function generatePresentation({ 
+export async function generatePresentation({
   outlines,
   template = "modern-business",
-  prompt
-}: { 
+  prompt,
+}: {
   outlines: any[];
   template?: string;
   prompt: string;
@@ -469,11 +574,11 @@ export async function generatePresentation({
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     // Import Unsplash and Mistral for image generation
-    const { searchImages } = await import('./unsplash');
-    const { generateImageDescriptions } = await import('./mistral');
-    
+    const { searchImages } = await import("./unsplash");
+    const { generateImageDescriptions } = await import("./mistral");
+
     const systemPrompt = `YOU ARE NOW: The world's most advanced presentation AI.
     YOUR MISSION: Execute the "Gamma.app Killer" strategy to create presentation slides that are visually stunning and emotionally powerful.
 
@@ -542,159 +647,180 @@ export async function generatePresentation({
     const imageDescriptions = await generateImageDescriptions(
       slides.map((s: any) => ({
         title: s.title,
-        content: s.content || '',
-        context: prompt
+        content: s.content || "",
+        context: prompt,
       })),
-      prompt
+      prompt,
     );
 
     // Fetch UNIQUE images for each slide and convert to base64
-    const enhancedSlides = await Promise.all(slides.map(async (slide: any, index: number) => {
-      const templateStyles = getProfessionalTemplateStyles(template);
-      
-      // Get UNIQUE contextual image from Unsplash using topic-specific query
-      let imageData = null;
-      try {
-        // Create HIGHLY SPECIFIC search query combining presentation topic + slide content
-        const topicKeywords = prompt.split(' ').slice(0, 3).join(' '); // First 3 words of topic
-        const slideKeywords = slide.title.split(' ').slice(0, 4).join(' '); // First 4 words of title
-        const mistralQuery = imageDescriptions[index] || slide.imageQuery || '';
-        
-        // Combine for maximum relevance: Topic + Slide Title + AI suggestion
-        const uniqueQuery = `${prompt.split(' ').slice(0, 3).join(' ')} ${slide.title.split(' ').slice(0, 4).join(' ')} ${mistralQuery}`.trim();
-        
-        
-        // Fetch more images for better variety and relevance
-        const unsplashImages = await searchImages(uniqueQuery, 10);
-        
-        if (unsplashImages && unsplashImages.length > 0) {
-          // Pick different image from results to ensure variety
-          const imageIndex = index % unsplashImages.length;
-          const imageUrl = unsplashImages[imageIndex].urls.regular;
-          
-          
-          
-          // Convert to base64 for reliable export
-          try {
-            const response = await fetch(imageUrl);
-            const arrayBuffer = await response.arrayBuffer();
-            const base64 = Buffer.from(arrayBuffer).toString('base64');
-            imageData = `data:image/jpeg;base64,${base64}`;
-          } catch (fetchError) {
-            console.warn(`Failed to convert image to base64 for slide ${index}:`, fetchError);
-            // Fallback to direct URL
-            imageData = imageUrl;
+    const enhancedSlides = await Promise.all(
+      slides.map(async (slide: any, index: number) => {
+        const templateStyles = getProfessionalTemplateStyles(template);
+
+        // Get UNIQUE contextual image from Unsplash using topic-specific query
+        let imageData = null;
+        try {
+          // Create HIGHLY SPECIFIC search query combining presentation topic + slide content
+          const topicKeywords = prompt.split(" ").slice(0, 3).join(" "); // First 3 words of topic
+          const slideKeywords = slide.title.split(" ").slice(0, 4).join(" "); // First 4 words of title
+          const mistralQuery =
+            imageDescriptions[index] || slide.imageQuery || "";
+
+          // Combine for maximum relevance: Topic + Slide Title + AI suggestion
+          const uniqueQuery =
+            `${prompt.split(" ").slice(0, 3).join(" ")} ${slide.title.split(" ").slice(0, 4).join(" ")} ${mistralQuery}`.trim();
+
+          // Fetch more images for better variety and relevance
+          const unsplashImages = await searchImages(uniqueQuery, 10);
+
+          if (unsplashImages && unsplashImages.length > 0) {
+            // Pick different image from results to ensure variety
+            const imageIndex = index % unsplashImages.length;
+            const imageUrl = unsplashImages[imageIndex].urls.regular;
+
+            // Convert to base64 for reliable export
+            try {
+              const response = await fetch(imageUrl);
+              const arrayBuffer = await response.arrayBuffer();
+              const base64 = Buffer.from(arrayBuffer).toString("base64");
+              imageData = `data:image/jpeg;base64,${base64}`;
+            } catch (fetchError) {
+              console.warn(
+                `Failed to convert image to base64 for slide ${index}:`,
+                fetchError,
+              );
+              // Fallback to direct URL
+              imageData = imageUrl;
+            }
           }
+        } catch (error) {
+          console.warn(`Failed to fetch image for slide ${index}:`, error);
         }
-      } catch (error) {
-        console.warn(`Failed to fetch image for slide ${index}:`, error);
-      }
 
-      // FORCE chart data for chart slides and ensure proper distribution
-      if (slide.layout === 'chart' || (slide.charts && slide.charts.type)) {
-        slide.layout = 'chart';
-        slide.charts = slide.charts || {};
-        slide.charts.colors = slide.charts.colors || templateStyles.chartColors;
-        slide.charts.showLegend = true;
-        slide.charts.showGrid = true;
-        
-        // GUARANTEE meaningful chart data
-        if (!slide.charts.data || slide.charts.data.length === 0) {
-          slide.charts.data = generateProfessionalChartData(slide.charts.type || 'bar', prompt);
-          slide.charts.type = slide.charts.type || 'bar';
-        }
-        
-        slide.charts.title = slide.charts.title || slide.title;
-      }
+        // FORCE chart data for chart slides and ensure proper distribution
+        if (slide.layout === "chart" || (slide.charts && slide.charts.type)) {
+          slide.layout = "chart";
+          slide.charts = slide.charts || {};
+          slide.charts.colors =
+            slide.charts.colors || templateStyles.chartColors;
+          slide.charts.showLegend = true;
+          slide.charts.showGrid = true;
 
-      return {
-        ...slide,
-        id: index + 1,
-        slideNumber: index + 1,
-        template,
-        ...templateStyles,
-        image: imageData, // Base64 or URL
-        imageAlt: slide.imageAlt || `Professional image for ${slide.title}`,
-        imagePosition: slide.imagePosition || "center",
-        animations: slide.animations || {
-          entrance: "fadeIn",
-          emphasis: "pulse",
-          exit: "fadeOut"
+          // GUARANTEE meaningful chart data
+          if (!slide.charts.data || slide.charts.data.length === 0) {
+            slide.charts.data = generateProfessionalChartData(
+              slide.charts.type || "bar",
+              prompt,
+            );
+            slide.charts.type = slide.charts.type || "bar";
+          }
+
+          slide.charts.title = slide.charts.title || slide.title;
         }
-      };
-    }));
+
+        return {
+          ...slide,
+          id: index + 1,
+          slideNumber: index + 1,
+          template,
+          ...templateStyles,
+          image: imageData, // Base64 or URL
+          imageAlt: slide.imageAlt || `Professional image for ${slide.title}`,
+          imagePosition: slide.imagePosition || "center",
+          animations: slide.animations || {
+            entrance: "fadeIn",
+            emphasis: "pulse",
+            exit: "fadeOut",
+          },
+        };
+      }),
+    );
 
     return enhancedSlides;
   } catch (error) {
     console.error("Error generating presentation:", error);
-    throw new Error(`Failed to generate presentation: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate presentation: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // Professional template styles with enhanced chart colors
 function getProfessionalTemplateStyles(template: string) {
   const styles = {
-    'modern-business': {
-      backgroundColor: '#ffffff',
-      textColor: '#1e3a8a',
-      accentColor: '#3b82f6',
-      borderColor: '#dbeafe',
-      chartColors: ['#3b82f6', '#1e40af', '#1d4ed8', '#2563eb', '#3b82f6']
+    "modern-business": {
+      backgroundColor: "#ffffff",
+      textColor: "#1e3a8a",
+      accentColor: "#3b82f6",
+      borderColor: "#dbeafe",
+      chartColors: ["#3b82f6", "#1e40af", "#1d4ed8", "#2563eb", "#3b82f6"],
     },
-    'creative-gradient': {
-      backgroundColor: '#ffffff',
-      textColor: '#7c2d92',
-      accentColor: '#a855f7',
-      borderColor: '#e9d5ff',
-      chartColors: ['#a855f7', '#9333ea', '#7c3aed', '#8b5cf6', '#a855f7']
+    "creative-gradient": {
+      backgroundColor: "#ffffff",
+      textColor: "#7c2d92",
+      accentColor: "#a855f7",
+      borderColor: "#e9d5ff",
+      chartColors: ["#a855f7", "#9333ea", "#7c3aed", "#8b5cf6", "#a855f7"],
     },
-    'minimalist-pro': {
-      backgroundColor: '#ffffff',
-      textColor: '#374151',
-      accentColor: '#6b7280',
-      borderColor: '#e5e7eb',
-      chartColors: ['#6b7280', '#4b5563', '#374151', '#9ca3af', '#6b7280']
+    "minimalist-pro": {
+      backgroundColor: "#ffffff",
+      textColor: "#374151",
+      accentColor: "#6b7280",
+      borderColor: "#e5e7eb",
+      chartColors: ["#6b7280", "#4b5563", "#374151", "#9ca3af", "#6b7280"],
     },
-    'tech-modern': {
-      backgroundColor: '#0f172a',
-      textColor: '#ffffff',
-      accentColor: '#06b6d4',
-      borderColor: '#164e63',
-      chartColors: ['#06b6d4', '#0891b2', '#0e7490', '#155e75', '#06b6d4']
+    "tech-modern": {
+      backgroundColor: "#0f172a",
+      textColor: "#ffffff",
+      accentColor: "#06b6d4",
+      borderColor: "#164e63",
+      chartColors: ["#06b6d4", "#0891b2", "#0e7490", "#155e75", "#06b6d4"],
     },
-    'elegant-dark': {
-      backgroundColor: '#111827',
-      textColor: '#ffffff',
-      accentColor: '#fbbf24',
-      borderColor: '#374151',
-      chartColors: ['#fbbf24', '#f59e0b', '#d97706', '#b45309', '#fbbf24']
+    "elegant-dark": {
+      backgroundColor: "#111827",
+      textColor: "#ffffff",
+      accentColor: "#fbbf24",
+      borderColor: "#374151",
+      chartColors: ["#fbbf24", "#f59e0b", "#d97706", "#b45309", "#fbbf24"],
     },
-    'startup-pitch': {
-      backgroundColor: '#ffffff',
-      textColor: '#065f46',
-      accentColor: '#10b981',
-      borderColor: '#d1fae5',
-      chartColors: ['#10b981', '#059669', '#047857', '#065f46', '#10b981']
-    }
+    "startup-pitch": {
+      backgroundColor: "#ffffff",
+      textColor: "#065f46",
+      accentColor: "#10b981",
+      borderColor: "#d1fae5",
+      chartColors: ["#10b981", "#059669", "#047857", "#065f46", "#10b981"],
+    },
   };
-  
-  return styles[template as keyof typeof styles] || styles['modern-business'];
+
+  return styles[template as keyof typeof styles] || styles["modern-business"];
 }
 
 // Generate professional chart data with guaranteed meaningful content
 function generateProfessionalChartData(chartType: string, topic: string) {
-  const isBusinessTopic = topic.toLowerCase().includes('business') || topic.toLowerCase().includes('startup') || topic.toLowerCase().includes('revenue') || topic.toLowerCase().includes('growth');
-  const isTechTopic = topic.toLowerCase().includes('tech') || topic.toLowerCase().includes('software') || topic.toLowerCase().includes('ai') || topic.toLowerCase().includes('digital');
-  const isMarketingTopic = topic.toLowerCase().includes('marketing') || topic.toLowerCase().includes('brand') || topic.toLowerCase().includes('customer');
-  
-  if (chartType === 'bar') {
+  const isBusinessTopic =
+    topic.toLowerCase().includes("business") ||
+    topic.toLowerCase().includes("startup") ||
+    topic.toLowerCase().includes("revenue") ||
+    topic.toLowerCase().includes("growth");
+  const isTechTopic =
+    topic.toLowerCase().includes("tech") ||
+    topic.toLowerCase().includes("software") ||
+    topic.toLowerCase().includes("ai") ||
+    topic.toLowerCase().includes("digital");
+  const isMarketingTopic =
+    topic.toLowerCase().includes("marketing") ||
+    topic.toLowerCase().includes("brand") ||
+    topic.toLowerCase().includes("customer");
+
+  if (chartType === "bar") {
     if (isBusinessTopic) {
       return [
         { name: "Q1 2024", value: 125, category: "Revenue ($M)" },
         { name: "Q2 2024", value: 158, category: "Revenue ($M)" },
         { name: "Q3 2024", value: 192, category: "Revenue ($M)" },
         { name: "Q4 2024", value: 234, category: "Revenue ($M)" },
-        { name: "Q1 2025", value: 278, category: "Revenue ($M)" }
+        { name: "Q1 2025", value: 278, category: "Revenue ($M)" },
       ];
     } else if (isTechTopic) {
       return [
@@ -702,7 +828,7 @@ function generateProfessionalChartData(chartType: string, topic: string) {
         { name: "Backend", value: 38, category: "Development %" },
         { name: "Database", value: 28, category: "Development %" },
         { name: "DevOps", value: 22, category: "Development %" },
-        { name: "Testing", value: 18, category: "Development %" }
+        { name: "Testing", value: 18, category: "Development %" },
       ];
     } else if (isMarketingTopic) {
       return [
@@ -710,33 +836,33 @@ function generateProfessionalChartData(chartType: string, topic: string) {
         { name: "Email", value: 28, category: "Engagement %" },
         { name: "Content", value: 42, category: "Engagement %" },
         { name: "Paid Ads", value: 31, category: "Engagement %" },
-        { name: "SEO", value: 38, category: "Engagement %" }
+        { name: "SEO", value: 38, category: "Engagement %" },
       ];
     }
-  } else if (chartType === 'pie') {
+  } else if (chartType === "pie") {
     if (isBusinessTopic) {
       return [
         { name: "Product Sales", value: 45 },
         { name: "Services", value: 30 },
         { name: "Licensing", value: 15 },
-        { name: "Partnerships", value: 10 }
+        { name: "Partnerships", value: 10 },
       ];
     } else if (isTechTopic) {
       return [
         { name: "Web Development", value: 40 },
         { name: "Mobile Apps", value: 35 },
         { name: "APIs", value: 15 },
-        { name: "Infrastructure", value: 10 }
+        { name: "Infrastructure", value: 10 },
       ];
     } else if (isMarketingTopic) {
       return [
         { name: "Digital Marketing", value: 50 },
         { name: "Traditional Media", value: 25 },
         { name: "Events", value: 15 },
-        { name: "PR", value: 10 }
+        { name: "PR", value: 10 },
       ];
     }
-  } else if (chartType === 'line') {
+  } else if (chartType === "line") {
     if (isBusinessTopic) {
       return [
         { name: "Jan", value: 65 },
@@ -745,7 +871,7 @@ function generateProfessionalChartData(chartType: string, topic: string) {
         { name: "Apr", value: 95 },
         { name: "May", value: 108 },
         { name: "Jun", value: 125 },
-        { name: "Jul", value: 142 }
+        { name: "Jul", value: 142 },
       ];
     } else if (isTechTopic) {
       return [
@@ -754,7 +880,7 @@ function generateProfessionalChartData(chartType: string, topic: string) {
         { name: "Week 3", value: 88 },
         { name: "Week 4", value: 96 },
         { name: "Week 5", value: 103 },
-        { name: "Week 6", value: 110 }
+        { name: "Week 6", value: 110 },
       ];
     }
   }
@@ -765,40 +891,57 @@ function generateProfessionalChartData(chartType: string, topic: string) {
     { name: "Category B", value: 78 },
     { name: "Category C", value: 92 },
     { name: "Category D", value: 45 },
-    { name: "Category E", value: 58 }
+    { name: "Category E", value: 58 },
   ];
 }
 
 // Generate professional image queries with guaranteed relevance
-function generateProfessionalImageQuery(slideType: string, title: string, topic: string) {
-  const isBusinessTopic = topic.toLowerCase().includes('business') || topic.toLowerCase().includes('startup');
-  const isTechTopic = topic.toLowerCase().includes('tech') || topic.toLowerCase().includes('software');
-  const isMarketingTopic = topic.toLowerCase().includes('marketing') || topic.toLowerCase().includes('brand');
-  
-  if (slideType === 'cover') {
-    if (isBusinessTopic) return "professional business team meeting modern office boardroom";
-    if (isTechTopic) return "modern technology workspace coding development team";
-    if (isMarketingTopic) return "creative marketing team brainstorming session";
+function generateProfessionalImageQuery(
+  slideType: string,
+  title: string,
+  topic: string,
+) {
+  const isBusinessTopic =
+    topic.toLowerCase().includes("business") ||
+    topic.toLowerCase().includes("startup");
+  const isTechTopic =
+    topic.toLowerCase().includes("tech") ||
+    topic.toLowerCase().includes("software");
+  const isMarketingTopic =
+    topic.toLowerCase().includes("marketing") ||
+    topic.toLowerCase().includes("brand");
+
+  if (slideType === "cover") {
+    if (isBusinessTopic)
+      return "professional business team meeting modern office boardroom";
+    if (isTechTopic)
+      return "modern technology workspace coding development team";
+    if (isMarketingTopic)
+      return "creative marketing team brainstorming session";
     return "professional presentation business meeting conference";
-  } else if (slideType === 'chart') {
+  } else if (slideType === "chart") {
     return "business analytics data visualization charts dashboard professional";
-  } else if (slideType === 'split') {
-    if (isBusinessTopic) return "professional business handshake partnership collaboration";
-    if (isTechTopic) return "modern technology innovation digital transformation";
-    if (isMarketingTopic) return "creative marketing campaign strategy planning";
+  } else if (slideType === "split") {
+    if (isBusinessTopic)
+      return "professional business handshake partnership collaboration";
+    if (isTechTopic)
+      return "modern technology innovation digital transformation";
+    if (isMarketingTopic)
+      return "creative marketing campaign strategy planning";
     return "professional business collaboration teamwork";
-  } else if (slideType === 'list') {
-    if (isBusinessTopic) return "business strategy planning professional meeting";
+  } else if (slideType === "list") {
+    if (isBusinessTopic)
+      return "business strategy planning professional meeting";
     if (isTechTopic) return "technology innovation development process";
     if (isMarketingTopic) return "marketing strategy creative planning";
     return "professional business planning strategy";
   }
-  
+
   return "professional business presentation modern office";
 }
 
 // ENHANCED ATS-OPTIMIZED RESUME GENERATOR WITH GUIDED INPUT
-export async function generateGuidedResume({ 
+export async function generateGuidedResume({
   personalInfo,
   professionalSummary,
   workExperience,
@@ -808,8 +951,8 @@ export async function generateGuidedResume({
   certifications,
   links,
   targetRole,
-  jobDescription
-}: { 
+  jobDescription,
+}: {
   personalInfo: any;
   professionalSummary: string;
   workExperience: any[];
@@ -824,7 +967,7 @@ export async function generateGuidedResume({
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     const systemPrompt = `Create a 100% ATS-OPTIMIZED professional resume based on the provided information.
 
     CRITICAL ATS REQUIREMENTS:
@@ -837,7 +980,7 @@ export async function generateGuidedResume({
     7. Format for maximum ATS compatibility
 
     TARGET ROLE: ${targetRole}
-    ${jobDescription ? `JOB DESCRIPTION KEYWORDS: ${jobDescription}` : ''}
+    ${jobDescription ? `JOB DESCRIPTION KEYWORDS: ${jobDescription}` : ""}
 
     PROVIDED INFORMATION:
     Personal Info: ${JSON.stringify(personalInfo)}
@@ -855,10 +998,10 @@ export async function generateGuidedResume({
       "email": "${personalInfo.email}",
       "phone": "${personalInfo.phone}",
       "location": "${personalInfo.location}",
-      "linkedin": "${links.linkedin || ''}",
-      "github": "${links.github || ''}",
-      "website": "${links.website || ''}",
-      "portfolio": "${links.portfolio || ''}",
+      "linkedin": "${links.linkedin || ""}",
+      "github": "${links.github || ""}",
+      "website": "${links.website || ""}",
+      "portfolio": "${links.portfolio || ""}",
       "summary": "ATS-optimized professional summary with target role keywords",
       "experience": [
         {
@@ -939,21 +1082,27 @@ export async function generateGuidedResume({
     return JSON.parse(jsonText);
   } catch (error) {
     console.error("Error generating guided resume:", error);
-    throw new Error(`Failed to generate guided resume: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate guided resume: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // ENHANCED RESUME STEP GUIDANCE GENERATOR
-export async function generateResumeStepGuidance(step: string, targetRole: string, existingData?: any) {
+export async function generateResumeStepGuidance(
+  step: string,
+  targetRole: string,
+  existingData?: any,
+) {
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     const systemPrompt = `Provide intelligent, personalized guidance for the "${step}" section of a resume targeting: "${targetRole}".
 
     CURRENT STEP: ${step}
     TARGET ROLE: ${targetRole}
-    EXISTING DATA: ${existingData ? JSON.stringify(existingData) : 'None'}
+    EXISTING DATA: ${existingData ? JSON.stringify(existingData) : "None"}
 
     Provide guidance as JSON:
     {
@@ -984,19 +1133,21 @@ export async function generateResumeStepGuidance(step: string, targetRole: strin
     return JSON.parse(jsonText);
   } catch (error) {
     console.error("Error generating step guidance:", error);
-    throw new Error(`Failed to generate step guidance: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate step guidance: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // Enhanced letter generator with improved structure
-export async function generateLetter({ 
-  prompt, 
-  fromName, 
-  fromAddress, 
-  toName, 
-  toAddress, 
-  letterType 
-}: { 
+export async function generateLetter({
+  prompt,
+  fromName,
+  fromAddress,
+  toName,
+  toAddress,
+  letterType,
+}: {
   prompt: string;
   fromName: string;
   fromAddress?: string;
@@ -1007,22 +1158,22 @@ export async function generateLetter({
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     const systemPrompt = `Create a professional ${letterType} letter from ${fromName} to ${toName} about: ${prompt}.
     
     LETTER TYPE: ${letterType}
-    FROM: ${fromName}${fromAddress ? `, ${fromAddress}` : ''}
-    TO: ${toName}${toAddress ? `, ${toAddress}` : ''}
+    FROM: ${fromName}${fromAddress ? `, ${fromAddress}` : ""}
+    TO: ${toName}${toAddress ? `, ${toAddress}` : ""}
     
     Return as JSON with this EXACT structure:
     {
       "from": {
         "name": "${fromName}",
-        "address": "${fromAddress || ''}"
+        "address": "${fromAddress || ""}"
       },
       "to": {
         "name": "${toName}",
-        "address": "${toAddress || ''}"
+        "address": "${toAddress || ""}"
       },
       "date": "Current date in Month Day, Year format",
       "subject": "Clear, concise subject line related to the letter purpose",
@@ -1054,68 +1205,72 @@ export async function generateLetter({
     const result = await model.generateContent(systemPrompt);
     const response = await result.response;
     const jsonText = extractJsonFromMarkdown(response.text());
-    
+
     try {
       const letterData = JSON.parse(jsonText);
-      
+
       // Ensure the letter has the expected structure
       return {
         from: {
           name: letterData.from?.name || fromName,
-          address: letterData.from?.address || fromAddress || ""
+          address: letterData.from?.address || fromAddress || "",
         },
         to: {
           name: letterData.to?.name || toName,
-          address: letterData.to?.address || toAddress || ""
+          address: letterData.to?.address || toAddress || "",
         },
-        date: letterData.date || new Date().toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric'
-        }),
+        date:
+          letterData.date ||
+          new Date().toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+          }),
         subject: letterData.subject || "Re: " + prompt.substring(0, 30) + "...",
-        content: letterData.content || "Letter content not available."
+        content: letterData.content || "Letter content not available.",
       };
     } catch (parseError) {
       console.error("Error parsing letter JSON:", parseError);
-      
+
       // Fallback structure if JSON parsing fails
       return {
         from: {
           name: fromName,
-          address: fromAddress || ""
+          address: fromAddress || "",
         },
         to: {
           name: toName,
-          address: toAddress || ""
+          address: toAddress || "",
         },
-        date: new Date().toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric'
+        date: new Date().toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
         }),
         subject: "Re: " + prompt.substring(0, 30) + "...",
-        content: jsonText // Use the raw text as content
+        content: jsonText, // Use the raw text as content
       };
     }
   } catch (error) {
     console.error("Error generating letter:", error);
-    throw new Error(`Failed to generate letter: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate letter: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // ENHANCED ATS ANALYSIS WITH DETAILED SCORING
-export async function generateATSScore({ 
-  resumeContent, 
-  jobDescription 
-}: { 
-  resumeContent: string; 
+export async function generateATSScore({
+  resumeContent,
+  jobDescription,
+}: {
+  resumeContent: string;
   jobDescription: string;
 }) {
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     const systemPrompt = `Perform a comprehensive ATS analysis of the resume against the job description.
 
     RESUME CONTENT: ${resumeContent}
@@ -1182,22 +1337,24 @@ export async function generateATSScore({
     return JSON.parse(jsonText);
   } catch (error) {
     console.error("Error analyzing resume:", error);
-    throw new Error(`Failed to analyze resume: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to analyze resume: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // ENHANCED DIAGRAM GENERATOR WITH MERMAID SYNTAX
-export async function generateDiagram({ 
-  prompt, 
-  diagramType = 'flowchart' 
-}: { 
-  prompt: string; 
+export async function generateDiagram({
+  prompt,
+  diagramType = "flowchart",
+}: {
+  prompt: string;
   diagramType?: string;
 }) {
   try {
     await validateApiConnection();
     const model = getGenAI().getGenerativeModel({ model: "gemini-2.0-flash" });
-    
+
     const systemPrompt = `Generate a professional ${diagramType} diagram using Mermaid syntax based on: "${prompt}".
 
     DIAGRAM TYPE: ${diagramType}
@@ -1290,31 +1447,42 @@ export async function generateDiagram({
     return JSON.parse(jsonText);
   } catch (error) {
     console.error("Error generating diagram:", error);
-    throw new Error(`Failed to generate diagram: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate diagram: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // Generate image using Flux via Pollinations
-export async function generateImage(prompt: string, width: number = 1024, height: number = 1024) {
+export async function generateImage(
+  prompt: string,
+  width: number = 1024,
+  height: number = 1024,
+) {
   try {
     const encodedPrompt = encodeURIComponent(prompt);
     const url = `https://pollinations.ai/p/${encodedPrompt}?width=${width}&height=${height}&seed=${Math.floor(Math.random() * 1000000)}&model=flux`;
-    
+
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error(`Failed to generate image: ${response.statusText}`);
     }
-    
+
     const arrayBuffer = await response.arrayBuffer();
     return Buffer.from(arrayBuffer);
   } catch (error) {
     console.error("Error generating image:", error);
-    throw new Error(`Failed to generate image: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(
+      `Failed to generate image: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 }
 
 // Generate image variations
-export async function generateImageVariations(imageBuffer: Buffer, prompt: string) {
+export async function generateImageVariations(
+  imageBuffer: Buffer,
+  prompt: string,
+) {
   // This is a placeholder as Pollinations doesn't support variations directly in the same way
   // We'll generate a new image with the same prompt but different seed
   return generateImage(prompt);
